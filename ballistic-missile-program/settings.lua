@@ -1,0 +1,15 @@
+data:extend({
+  {type = "double-setting", name = "bmp-blast-damage-multiplier", setting_type = "startup",
+    default_value = 1, minimum_value = 0.1, maximum_value = 5, order = "a"},
+  {type = "double-setting", name = "bmp-flight-time-multiplier", setting_type = "startup",
+    default_value = 1, minimum_value = 0.25, maximum_value = 5, order = "b"},
+  {type = "double-setting", name = "bmp-trail-seconds", setting_type = "startup",
+    default_value = 15, minimum_value = 2, maximum_value = 60, order = "b2"},
+  {type = "bool-setting", name = "bmp-rocket-artillery", setting_type = "startup", default_value = true, order = "c"},
+  {type = "bool-setting", name = "bmp-air-defense", setting_type = "startup", default_value = true, order = "d"},
+  {type = "bool-setting", name = "bmp-launch-alerts", setting_type = "runtime-global", default_value = true, order = "a"},
+  {type = "double-setting", name = "bmp-bunker-frequency", setting_type = "runtime-global",
+    default_value = 1, minimum_value = 0, maximum_value = 5, order = "b"},
+  {type = "double-setting", name = "bmp-silo-frequency", setting_type = "runtime-global",
+    default_value = 2, minimum_value = 0, maximum_value = 5, order = "c"},
+})

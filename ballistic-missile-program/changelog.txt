@@ -1,0 +1,742 @@
+---------------------------------------------------------------------------------------------------
+Version: 3.2.9
+Date: 2026-12-06
+  Bugfixes:
+    - Exo-atmospheric batteries engage a MIRV bus heading for the area they defend, before it splits.
+    - Flak and point-defense tracers leave the barrels instead of the middle of the turret.
+    - A fuelled missile leaking while its truck stows no longer restarts the launcher.
+    - Mining a ready pad with a full inventory spills the round and warhead instead of losing them.
+    - A deployed truck's launcher destroyed outright takes its hull with it.
+    - Signal scanners on other planets no longer search for bunkers that only exist on Nauvis.
+    - Lowering the missile trail lifetime setting no longer crashes a save with trails in the air.
+    - Deleting a surface clears its air-defense sites, radars and launchers.
+    - Warhead cook-offs have names in kill messages; tips simulations survive a pad explosion.
+
+---------------------------------------------------------------------------------------------------
+Version: 3.2.8
+Date: 2026-12-05
+  Changes:
+    - The explosion graphics are a separate required mod, Ballistic Missile Program: explosion graphics (ballistic-missile-program-fx), installed along with this one: together they were over the mod portal's size limit. The sheets are unchanged.
+
+---------------------------------------------------------------------------------------------------
+Version: 3.2.7
+Date: 2026-12-05
+  Bugfixes:
+    - A round that finished preparing just before its recipe was switched or cleared, or before the pad was mined or the truck stowed, is no longer lost or swapped for a different round.
+    - A deployed truck whose hull is removed by a script no longer leaves an indestructible launcher.
+    - Stowing a truck puts trunk fuel (coal, solid fuel) back in the trunk, not the fuel tank.
+    - A stowed truck carrying a ready round cooks it off when destroyed, like a deployed one.
+  Locale:
+    - Names for the telemetry power draw and the six interceptor ammo categories.
+  Changes:
+    - The telemetry ground station and test range sensor can't be built on space platforms.
+    - Smaller download: the graphics are losslessly recompressed, and the release zip stores buildings, trucks and icons with fewer colours (effects untouched).
+
+---------------------------------------------------------------------------------------------------
+Version: 3.2.6
+Date: 2026-12-05
+  Bugfixes:
+    - Removing a pad's warhead while the arm was raising the round no longer crashes the game.
+    - Interceptors no longer kill a missile still climbing over its own pad (its debris fell on the pad), and terminal batteries wait for a MIRV bus to release its RVs.
+    - High-altitude batteries no longer fire at burst points their interceptors can't reach in time.
+    - Stowing a barrage truck mid-reload returns the ingredients it was crafting.
+    - Barrage truck cargo keeps item data (blueprints, tags, armor grids, durability) through deploy and stow.
+    - A barrage truck won't deploy where its launcher or hull would overlap something (water, buildings); a destroyed launcher takes its hull with it.
+    - Mining a ready pad returns the body and warhead at their own qualities.
+    - Inserters only feed a pad's warhead slot when they are actually working and their filters allow the warhead.
+    - Launch warnings mark uncharted map areas too, and respect cease-fire.
+    - A round aimed off the edge of a bounded map no longer stalls the game every tick.
+    - Salvo reports survive their launcher's surface or force being removed.
+  Compatibility:
+    - Ground buildings, launchers and trucks can't be built on space platforms; kinetic craters leave empty space alone.
+    - The incendiary fire and the interceptor projectiles have names; labs from other mods without an input list don't break loading.
+
+---------------------------------------------------------------------------------------------------
+Version: 3.2.5
+Date: 2026-12-05
+  Graphics:
+    - The cluster dispenser's air burst fades out round at its edges instead of being cut off at its sides.
+---------------------------------------------------------------------------------------------------
+Version: 3.2.4
+Date: 2026-12-05
+  Graphics:
+    - An interceptor leaves its canister in the launch pads' own launch cloud, drawn small.
+    - The cluster dispenser's air burst is a whole puff again (its top was cut off) and a little bigger.
+    - An ICBM climbing out of its silo comes up smoothly instead of a quarter at a time with dark gaps between.
+---------------------------------------------------------------------------------------------------
+Version: 3.2.3
+Date: 2026-12-05
+  Changes:
+    - Interceptor batteries launch when a threat comes within twice the radius they defend (which impacts they defend is unchanged), so their interceptors climb for about a second and meet missiles far out instead of just over the battery.
+---------------------------------------------------------------------------------------------------
+Version: 3.2.2
+Date: 2026-12-05
+  Changes:
+    - Interceptor batteries fire as soon as an incoming missile or rocket enters their range, and meet it out there instead of just short of the target.
+    - The telemetry ground station and test range sensor need power (150 kW each); unpowered, they record no telemetry.
+  Graphics:
+    - The cluster dispenser's air burst is a quarter of its size and the interceptor's launch cloud half; both fade out at their edges instead of ending in straight cut lines.
+    - The ground station's footprint covers its art (4x3) and its dish can be selected; the test sensor's art sits on its footprint.
+---------------------------------------------------------------------------------------------------
+Version: 3.2.1
+Date: 2026-12-05
+  Bugfixes:
+    - A launch pad destroyed in the middle of a launch no longer leaves the round's flame and glow standing where it was.
+    - /bmp-hostile now also works on an air-defense turret placed in the map editor, and warns when the turret has no ammunition loaded.
+---------------------------------------------------------------------------------------------------
+Version: 3.2.0
+Date: 2026-12-05
+  Balancing:
+    - Truck rockets and short- and medium-range missiles fly slower. The Quake truck reloads in three minutes.
+    - Heavy blast rings deal 230 explosion damage. Thermobaric rockets have twice the effective blast mass of standard barrage rockets.
+    - Air defense kill chances cap at twice the base chance or 90%, whichever is lower. Maneuvering warheads cut the final terminal kill chance by a fifth.
+    - The first interceptor battery and lattice radar come before chemical science. The Sling and insensitive munitions come before utility science. ICBM research costs 2000 units.
+    - Guidance records yield two data packs. Test ballast costs 20 steel. Derelict missile silos are twice as common at the default setting.
+  Changes:
+    - Interceptors fly for at least three quarters of a second. Batteries meet threats at different distances and missed shots fly past before bursting.
+    - On flights over 30 seconds, defenses choose their shots 20 seconds before impact. A MIRV now flies as one bus until its three warheads separate.
+    - Loaded pads, silos and deployed trucks can cook off. Built-in warheads and fueled liquid rounds contribute to the blast.
+    - Round tooltips show flight time at full range. Batteries pick shots by their current kill chances and show those chances in the Engage panel.
+  Bugfixes:
+    - Incoming alerts mark the impact point. Short flights raise the alarm, a salvo warns on its first airborne rocket, and MIRV warnings count down to the earliest impact.
+    - A later booking no longer blocks earlier shots outside the site's cooldown. Destroying a site before it fires prevents the kill.
+---------------------------------------------------------------------------------------------------
+Version: 3.1.2
+Date: 2026-12-05
+  Changes:
+    - The missile launch pad, heavy launch pad and warhead plant can be rotated again. Turned, each of their pipe inputs shows a pipe where it really connects.
+---------------------------------------------------------------------------------------------------
+Version: 3.1.1
+Date: 2026-12-05
+  Graphics:
+    - The smoke of an interceptor leaving its battery is half the size, and its cloud now starts at the launch cell instead of several tiles south of the battery.
+---------------------------------------------------------------------------------------------------
+Version: 3.1.0
+Date: 2026-12-05
+  Features:
+    - Tips and tricks now play a live scene beside each tip, running the mod itself: a pad raising and firing a round, the signal scanner beside a derelict bunker, a launch recorded by the ground station, fueling, the warhead plant at work, a rocket truck's salvo, the ICBM silo launching, the early-warning radars, air defense shooting down a salvo, and a strike next to a blast wall.
+    - New tips: Warheads, MRBMs and ICBMs, Early warning, and Blast walls and cook-off.
+  Bugfixes:
+    - Placing a blast door shows it at the cursor, and R turns it; ghosts and blueprints show it too.
+    - The missile launch pad, heavy launch pad and warhead plant can no longer be rotated: their pipe connections stay where the building shows them.
+---------------------------------------------------------------------------------------------------
+Version: 3.0.0
+Date: 2026-12-04
+  Major Features:
+    - Everything redrawn and re-voiced: every building, turret, truck, missile, rocket, item and research icon is new art made to sit beside vanilla's (Factorio's own projection and colour grading, crude early machines through finished late ones), and every sound is new.
+  Graphics:
+    - New missile launch pad, heavy launch pad and ICBM silo. A round stands upright on its pad before launch and is raised smoothly; the ICBM climbs out of its silo between sliding doors.
+    - Interceptors fly as their own rounds with their flame, and each launch cell's cover tumbles off as it fires.
+    - Buildings and trucks leave their own remnants, ruins show their own icons, bomblets look like their items, and the shortcut has a new icon.
+    - Item icons are told apart by colour like vanilla's: data and telemetry by colour family, warheads by bands and stripes you can count.
+    - The launch cloud is dust-coloured, low and wide under the climbing round instead of hiding it; rounds lift off sooner after ignition (solid 0.4 s, liquid 0.9 s).
+    - Warhead blasts are drawn at half their old size (damage and radius unchanged).
+    - Radars turn slowly, like real big radars: the signal scanner once in 3.3 s, the early-warning radar 5.6 s, the phased-array radar 8.3 s.
+    - An idle or unpowered warhead plant shows a cold casing instead of freezing on a hot one.
+  Sounds:
+    - New launches, explosions, flyovers, interceptor launches, flak, point defense and truck sounds.
+    - Close explosions carry a deep punch, and earth and rock come down after a close ground blast.
+    - New sounds for truck engines, turrets and batteries turning, the early-warning radars and signal scanner, the telemetry lab, blast doors, the ICBM silo's doors and canister covers popping off.
+    - The reverse-engineering workshop, warhead plant and missile workshop sound each stage of their work as it happens.
+    - Trucks run their hydraulic pump for the whole deploy and set their feet down with a thump.
+    - An air raid siren sounds when a missile is detected heading for you (at most every 10 seconds).
+    - The ICBM silo's launch sound starts as its doors open, so the boosters light with the motor.
+  Changes:
+    - The missile launch pad is now 4x4 (was 3x3), the heavy launch pad 6x6 (was 5x5) and the ICBM silo 9x9 (was 7x7); the pads' fluid inputs are on their new north edges.
+    - Air-defense batteries show the area they cover as their range: interceptor 60, counter-rocket 45, Sling 80, high-altitude 120, exo-atmospheric 200 (was 36 for all).
+  Bugfixes:
+    - A missile no longer seems to fly over a player standing beside its launcher.
+---------------------------------------------------------------------------------------------------
+Version: 2.25.0
+Date: 2026-11-27
+  Graphics:
+    - The telemetry lab, the reverse-engineering workshop and the warhead plant have their own art at last, the first of the mod's buildings in a new style made to sit beside the vanilla ones (Factorio's own projection, warm rusted metal, solid shadows).
+    - Each shows its work while it runs: the lab plays its tapes back, turns the analytical engine's figure wheels under its glass dome and writes the flight out on a strip-chart recorder; the reverse-engineering workshop lifts the derelict missile's engine out with its gantry, unbolts its panels with robot arms and sweeps it with an X-ray arch; the warhead plant rolls and welds steel casings, preheats them, melts the explosive in its steam-heated kettle, pours each one and cools it under a hooded fan.
+  Changes:
+    - The telemetry lab is now 4x4, the reverse-engineering workshop and the warhead plant 5x5.
+    - The warhead plant takes steam at a single pipe on its west side, beside the kettle.
+---------------------------------------------------------------------------------------------------
+Version: 2.24.0
+Date: 2026-11-22
+  Features:
+    - Blast walls and blast doors (new research: Blast walls). Whatever stands within 3 tiles behind one takes half the damage of a missile, rocket, bomblet or cook-off on the other side: build them round launch pads, warhead stores and anything else you can't afford to lose. A blast door shields only while it's shut, and opens for you and your vehicles.
+    - Several walls are no better than one, walls don't shield each other, and a blast close enough to wreck buildings outright wrecks the wall too (1500 health): they stop near misses, debris and the store next door going up, not a direct hit.
+    - Blast walls and doors use stand-in graphics for now (the vanilla wall and gate, darkened).
+---------------------------------------------------------------------------------------------------
+Version: 2.23.2
+Date: 2026-11-22
+  Changes:
+    - Warheads cook off wherever they are kept: a destroyed chest, cargo wagon or vehicle sets off the warheads and bomblets in it, like the warhead plant, and whatever holds warheads in that blast goes up in turn. Players' inventories don't count, and neither does plain explosives outside the warhead plant.
+    - Not all of a cook-off goes off: 0.6 of the charge (three 500 kg warheads: the 1000 kg blast), and the blast is the warhead blast nearest that weight rather than the next smaller one.
+---------------------------------------------------------------------------------------------------
+Version: 2.23.1
+Date: 2026-11-22
+  Changes:
+    - A destroyed warhead plant goes off with the warheads' own effects: its HE as the HE warheads' blast nearest its weight (small charges too), its frag and incendiary bomblets, loose or in cluster warheads, thrown out to go off as bomblets. With Insensitive munitions what doesn't go off burns as incendiary bomblets.
+  Gui:
+    - The warhead plant's recipes in four rows: HE and MIRV warheads, cluster warheads, then taking each apart, shown with the recycling icon.
+---------------------------------------------------------------------------------------------------
+Version: 2.23.0
+Date: 2026-11-22
+  Features:
+    - The missile workshop's jobs are split over four buildings. The missile workshop builds domestic missiles. The telemetry lab analyzes telemetry into data packs. The reverse-engineering workshop tears derelict missiles and wreckage down and studies the parts. The new warhead plant fills warheads and empties them again (inert kinetic ballast is still made in assembling machines).
+    - The warhead plant needs steam for HE warheads: it melts the charge to pour it into the casing, and to wash it back out.
+    - A destroyed warhead plant sets off everything explosive inside it as one blast, and its incendiaries burn. Build it away from the rest of your base: a plant caught in the blast goes up too.
+    - New research: Insensitive munitions. A destroyed warhead plant then mostly burns, with a tenth of the blast.
+    - The telemetry lab, reverse-engineering workshop and warhead plant use stand-in graphics for now.
+  Changes:
+    - Defenders' interceptor research comes with a telemetry lab instead of a missile workshop. The missile workshop now unlocks with Reverse engineering, the reverse-engineering workshop when you mine your first derelict bunker, and the warhead plant with Reverse engineering: warhead.
+---------------------------------------------------------------------------------------------------
+Version: 2.22.1
+Date: 2026-11-22
+  Bugfixes:
+    - Cluster warheads open over their target: the dispenser bursts in the air as the round comes down, and the bomblets fall out of it and land one after another, instead of everything going off as the round hit the ground. Air defense still engages the round before its dispenser opens.
+    - Burning incendiary bomblets no longer show pieces of other sprites, white blocks and purple patches: the fire is drawn as one layer (the game drew its second, glowing layer from the wrong place in its texture atlas), and its faint haze no longer adds up where many burn together.
+---------------------------------------------------------------------------------------------------
+Version: 2.22.0
+Date: 2026-11-22
+  Graphics:
+    - Trucks while driving, air-defense turrets and radars cast their ground shadow as a real shadow, drawn by the game: it no longer darkens twice where it falls on another shadow, and the faint haze round them is gone.
+    - The barrage, heavy and Quake rocket trucks are a little softer when zoomed right in.
+  Bugfixes:
+    - A deployed truck destroyed in battle could leave its invisible hull behind, blocking the spot for good.
+    - Missiles and rockets in flight over a surface that gets deleted no longer cause an error every tick.
+  Optimizations:
+    - Truck, turret and radar sprites take about 280 megapixels less video memory (about 1 GB with texture compression off, 270 MB with it on): the rocket trucks are stored at 48 pixels a tile instead of 64, and the shadows above at half resolution, apart from the sprite.
+    - Missile shadows that were never seen and lamp sprites nothing drew are no longer loaded.
+  Changes:
+    - Removed unused code and locale strings.
+---------------------------------------------------------------------------------------------------
+Version: 2.21.0
+Date: 2026-11-22
+  Graphics:
+    - The ICBM silo's shaft has new lights: two columns of caged lamps either side of the ladder, which now has a safety cage, seen when the doors open.
+  Bugfixes:
+    - Fixed a crash when loading fuel from hand into a deployed truck's tank (Factorio 2.1.20 renamed an item's fuel category to a list of categories).
+    - Fixed the missile trucks' erector and missile swinging out sideways onto the ground while being raised on a truck facing south: they now rise in the truck's own plane, and their shadow follows them.
+    - Fixed the barrage, heavy and Quake rocket trucks' launch racks being drawn under the truck's deck when it faced east, south or west, so they looked as if they stood on the ground behind it.
+    - A deployed truck now stands exactly where it was parked (it jumped by up to half a tile onto the tile grid) and on the heading its sprite is drawn at, so its erector, rack and body line up.
+    - A missile coming down in land not generated yet no longer stalls the game while every requested chunk generates.
+  Optimizations:
+    - Missiles, rockets and their trails are only drawn where a player can see them (their own view, remote view or the map editor); smoke they would have left is filled in as soon as a view reaches it, as old as it would be by then.
+    - Trails keep their look with about half as much smoke alive: a dense, short-lived core near the flame and longer-lived puffs behind it.
+    - Less work every tick for flights, launchers, overlays, range rings, air defense, early-warning radars, research levels and the workshop animation.
+    - Turning rocket artillery or air defense off in the startup settings now also leaves their art unloaded: those trucks and turrets keep the plain vanilla look (they can't be built anyway), and the thermobaric blast isn't loaded.
+    - Only the blasts, craters and shock rings some warhead can actually set off are loaded (65 instead of about 150).
+    - Less video memory and faster loading, with nothing changed on screen: explosion glow frames with no fire in them are stored once, the ICBM's launch slices are cut from the round's own picture (52 fewer files), the heavy missile truck's first deploy step reuses its driving picture, the ICBM trail shares the solid motor's smoke, and the workshop's cycle is stored once instead of out and back.
+---------------------------------------------------------------------------------------------------
+Version: 2.20.0
+Date: 2026-11-21
+  Graphics:
+    - New rendered explosions: small high-explosive charges (300 kg and under: rocket warheads, the 250 kg warhead) have their own blast with more flash and less dust, the thermobaric fireball rolls into thick black smoke, inert kinetic warheads throw up earth and brown dust with no fire, and each frag bomblet goes off with its own grey pop.
+    - The cluster dispenser's air burst is rendered anew: a grey puff and a flash over the target as the bomblets fall away.
+    - Interceptors leave their canisters on screen: the gas generator's pop at the mouth, then the motor lighting a few metres up, lighting the cloud at night.
+    - Missiles and rockets leave tapered trails: thin at the flame, widening behind, hanging in the air like a contrail before they dissipate. Their lifetime is a startup setting (15 s by default).
+    - Engines burn until shortly before the target, so the flame, glare and lens streak can be seen all the way across the sky.
+---------------------------------------------------------------------------------------------------
+Version: 2.19.1
+Date: 2026-11-20
+  Graphics:
+    - Much less smoke left behind after explosions: the rendered blast already carries its own dust cloud, so the haze that hangs on afterwards is a few short-lived billows instead of a fog bank (cluster bomblets and kinetic impacts too).
+---------------------------------------------------------------------------------------------------
+Version: 2.19.0
+Date: 2026-11-20
+  Graphics:
+    - Trucks deploy and stow on screen: the jacks swing out and press down, the missile trucks drop their covers and swing the launch table out. Stowing plays it backwards; cancelling plays it back from wherever it is.
+    - The barrage and heavy rocket trucks turn their racks toward the target before a salvo and back afterwards. Each rocket leaves its tube mouth as the rack points, the truck jolts with every shot and backblast dust blows out behind.
+    - The Quake raises its rail for the range before it fires (it can't turn: face the truck at the target). Its rocket lies on the rail until it goes.
+    - Truck sprites are no longer shrunk to fit one sheet, so they are sharper.
+  Changes:
+    - A truck becomes its launcher as soon as it starts deploying (it can't drive off mid-deploy any more) and fires only once fully deployed.
+    - The barrage and heavy rocket trucks fire up to 100 degrees either side of where they point, the Quake about 7 degrees: the remote says when a target is outside the arc.
+---------------------------------------------------------------------------------------------------
+Version: 2.18.0
+Date: 2026-11-20
+  Graphics:
+    - New high-explosive blast, rendered in EmberGen: a white-hot fireball that turns to fire and black soot, then a brown dust cloud that rises and drifts off. Three different takes, picked at random.
+    - The blast is sized to the charge: a 5000 kg warhead fills the whole picture, a 1000 kg one is about 40-60 tiles of fireball, and rocket warheads are small and quick.
+---------------------------------------------------------------------------------------------------
+Version: 2.17.0
+Date: 2026-11-20
+  Graphics:
+    - Every launch now raises its own rendered cloud: liquid and solid missiles from a pad, from a missile truck, and the ICBM leaving its silo. The exhaust boils out over the deck through the hold-down, the missile climbs out of it, and the haze thins and drifts off over the next seconds; solid motors leave a whiter cloud.
+    - At night the flame lights the cloud from inside, and the glow climbs with the missile as it leaves.
+---------------------------------------------------------------------------------------------------
+Version: 2.16.0
+Date: 2026-11-19
+  Graphics:
+    - Liquid-fuelled missiles launched from a pad raise the rendered launch cloud from the approved fluid simulation: the exhaust boiling out over the deck through the hold-down, the missile climbing out of it, and the wide haze that hangs and drifts after. At night the flame lights the cloud from inside.
+    - The other launch sites (solid motors, trucks, the ICBM silo) keep their current smoke until their clouds are rendered.
+---------------------------------------------------------------------------------------------------
+Version: 2.15.1
+Date: 2026-11-19
+  Graphics:
+    - Shadows and tops no longer cut off: the high-altitude and exo-atmospheric batteries' shadows, the early-warning radar's dish, the heavy rocket truck, the missile truck (driving and deployed) and the derelict silo were re-rendered with room around them.
+    - The workshop's middle roof truss stands back, clear of the travelling crane, which ran through it.
+---------------------------------------------------------------------------------------------------
+Version: 2.15.0
+Date: 2026-11-18
+  Sounds:
+    - The new sounds approved on the sound-check page, four takes of each played at a slightly different pitch every time so nothing repeats.
+    - Launches: a close launch with the blast of the propellant catching, its own roar for solid motors and for the big liquid MRBMs, a deeper far-off launch, and an ICBM leaving its silo with the screech before it climbs.
+    - Artillery rockets leave their tubes with the new launch sound; interceptor batteries cold-launch with a "fwoop" as the cover blows off, a heavier one for the high-altitude and exo-atmospheric batteries.
+    - Rockets, missiles and MRBMs passing within 40 tiles are heard going over, MRBMs with a supersonic crack.
+    - Close explosions open with the slap of the shock wave; new explosions a few hundred tiles away; a new shock-wave crack from incoming warheads.
+    - Flak has new shots. Point defense spins up, fires for as long as it keeps engaging and spins down after the last round.
+    - Trucks deploy and stow with diesel and hydraulics.
+    - The workshop has the sound of its whole cycle (the crane running in, the welding arm, the arc striking, welding, the seam cooling), and its animation now follows the same timing so the two stay in step.
+---------------------------------------------------------------------------------------------------
+Version: 2.14.0
+Date: 2026-11-18
+  Features:
+    - A truck that is deploying or stowing can be stopped halfway: its panel shows "Cancel deploying" or "Cancel stowing" instead of a greyed-out button.
+    - A deployed truck's panel has its fuel tank, apart from the cargo: take fuel out, or load fuel from your hand. It goes back into the truck's tank when it stows.
+---------------------------------------------------------------------------------------------------
+Version: 2.13.0
+Date: 2026-11-18
+  Changes:
+    - A deployed truck blocks and can be selected along its whole length, at any heading, instead of only a small square in the middle. Clicking anywhere on it opens the launcher; hits anywhere damage it, and repairs count too.
+    - The munitions bunker's footprint now covers its whole earth berm.
+    - The signal scanner and the early-warning radars no longer chart the map or join radar networks: they only do their own job (the scanner still listens every 6 minutes).
+  Graphics:
+    - Exhaust glare on every missile and rocket in flight: a bloom with a level lens streak that flickers, faint by day and bright at dusk and night. Once the round is up, the light it throws on the ground is dimmer and tighter.
+    - An idle workshop rests with the welding arc out instead of standing frozen mid-weld.
+  Bugfixes:
+    - A missile being raised on a launch pad no longer has its foot cut off: the near side of the launch ring only stands in front of it once it is down in the ring.
+---------------------------------------------------------------------------------------------------
+Version: 2.12.0
+Date: 2026-11-18
+  Features:
+    - Phased-array early-warning radar: a late, long-range early-warning set (its own technology, after Early warning, with utility science). A powered one raises the launch and incoming alerts for enemy launches and impacts within 1500 tiles, far enough to see most MRBM launch sites aimed at you. The lattice early-warning radar keeps its 600 tiles.
+  Graphics:
+    - Every propellant has its own exhaust: liquid-fuelled missiles burn an orange flame with shock diamonds and a sooty tail, solid motors a white-hot plume throwing sparks and thick white smoke, the ICBM a flame that widens as it climbs, artillery rockets a short spitting flame with a trail of streaks.
+    - The Quake truck's rocket lies on its raised rail while it is loaded, and leaves from there.
+  Bugfixes:
+    - Fixed a crash when an ICBM launched (2.11.0): its pieces rising out of the silo had gone missing from the new art.
+---------------------------------------------------------------------------------------------------
+Version: 2.11.0
+Date: 2026-11-18
+  Graphics:
+    - The art pass: every building, turret, truck, derelict, missile and item is rebuilt and re-rendered. Rust and grime toned down by a fifth.
+    - The barrage truck is now a BM-21 Grad and the heavy rocket truck a Fajr-5, rebuilt from photos of the real vehicles: big tyres under separate wings, long cabs, and open launch tubes you can see the rockets' noses in. The Quake and both missile trucks sit on the same new running gear.
+    - New ground station, signal scanner, test sensor, early-warning radar, launch pads, ICBM silo (with lights down the shaft), workshop, flak and point-defense turrets, all five air-defense batteries, munitions bunker, derelict silo and missile wrecks.
+    - Every technology has its own picture. Missile range and guidance refinement show their item with vanilla's upgrade badge.
+    - New icons for every item: warheads and clusters, parts, data, telemetry, the remote, shells, wreckage, and the fuel and oxidizer as molecules.
+  Changes:
+    - Rockets leave from the mouths of the raised launch tubes, high on the truck, instead of from the ground in front of it.
+    - The Quake truck is 6.3 tiles long, to match its new model.
+---------------------------------------------------------------------------------------------------
+Version: 2.10.0
+Date: 2026-11-18
+  Graphics:
+    - New explosions, rendered from real fluid simulations: the high-explosive blast is a white-hot flash, a fireball torn through by the earth it throws up, a ground surge and a towering dust column that spreads, hangs and fades over three and a half seconds. Each explosion is one of three variations, picked at random, and every charge size gets its own scale and pace: a rocket warhead is a short sharp bang, a 5-ton warhead a slow, enormous one.
+    - Thermobaric rockets burst into a churning orange fireball capped with soot.
+    - At night the fire glows and lights the ground round it.
+    - A shock ring races out over the ground from every big blast.
+    - Craters are left behind, tinted to match the ground they are dug into, and fade after 20 minutes.
+    - Dust and smoke linger after the blast in a few big, soft billows that drift with the wind.
+    - Cluster warheads open in the air above their target; fragmentation bomblets kick up dust where their fragments strike, and incendiary bomblets burn white-hot.
+  Balancing:
+    - Fragmentation cluster bomblets are now lethal to people, vehicles and biters over a wide area (deadly within about 12 tiles, wounding to 20), but only wreck buildings close to where each one lands: weaker against bases than the same weight of high explosive.
+  Changes:
+    - The flash of a big blast on your screen is much shorter and no longer whites out the whole view.
+---------------------------------------------------------------------------------------------------
+Version: 2.9.1
+Date: 2026-11-18
+  Bugfixes:
+    - A missile lying on a missile truck now rests in the cradles on the truck's back instead of low over the rear. It swings about a hinge above the launch table, so its foot still comes down onto the table when it is raised.
+  Changes:
+    - Launch sound reworked to be far more dramatic and closer to the real thing: a hard ignition bang, a wall of low-frequency thunder, and the tearing crackle of a supersonic exhaust, lasting 16 seconds and thinning to a rolling rumble as the missile climbs away.
+    - A missile warhead arriving near you is announced by the double crack of its shock wave with the blast.
+---------------------------------------------------------------------------------------------------
+Version: 2.9.0
+Date: 2026-11-18
+  Graphics:
+    - One scale for everything that moves: about 2 m to the tile, as vanilla draws its vehicles. Trucks are at their real proportions on that scale (the barrage truck about 4 tiles long, the missile truck 7, the heavy missile truck nearly 10), and every missile and rocket is 1.4 times larger than before, so a missile is the right size for the truck that carries it.
+    - Trucks rebuilt: big treaded wheels that roll as you drive, a bonneted cab on the barrage truck and raked forward-control cabs on the others, ladder frames, axles and differentials, fuel and air tanks, exhaust stacks, mud flaps, tow hooks, lockers, jerrycans and cable drums. The missile trucks have split cabs, equipment bays, hydraulic lines and the missile under a hooped tarpaulin.
+    - Air defense rebuilt: every mount stands on outriggers with a toothed slewing ring and a drive; the flak turret has four jacketed barrels with flash hiders, ammunition panniers and its radar dish; the point-defense turret a radome over a rotary cannon in a yoke; the batteries carry banded, capped canisters in elevating frames with twin hydraulic rams, firing cables and blast deflectors.
+    - Radars and buildings rebuilt: lattice masts, parabolic dishes with ribs and feeds, ribbed equipment shelters, pedestals with drives. The early-warning array is a truss of dipoles over a mesh reflector.
+    - The reverse-engineering workshop is now a 5x5 hangar, and it works: the travelling crane runs back and forth, the welding arc flickers and lights the bay, the lamps blink.
+    - The derelict munitions bunker is a full-size earth-covered magazine whose doorway is taller than you are; the derelict silo and the wrecks are larger and more ruined.
+    - Everything in this pass is rendered darker, rustier and with more worn paint.
+  Features:
+    - A deployed truck stays on the heading you parked it at instead of snapping to face east. Its missile lies along the truck and is raised at the rear, whichever way it points. Stowing gives the truck back on the same heading.
+    - Rockets leave from the front of their truck with a muzzle flash, smoke at the tubes and a backblast behind.
+    - Deploying and stowing has a hydraulic whine and clunk, and dust as the jacks bite.
+    - Air defense sounds and effects: the flak turret hammers in bursts, the point-defense turret rips, interceptors leave their canisters in a burst of smoke with a whoosh, and a kill's air burst is heard like any other explosion.
+  Bugfixes:
+    - Interceptor batteries no longer lose the top of their launchers at some headings.
+    - A missile fired at a close target now turns along its path instead of pointing straight up: short flights turn faster, and a missile's arc never takes less than 3 seconds.
+  Changes:
+    - The workshop is 5x5 (was 3x3): existing ones keep working but now overlap their neighbours until you move them.
+---------------------------------------------------------------------------------------------------
+Version: 2.8.0
+Date: 2026-11-17
+  Graphics:
+    - The rest of the art pass: everything that was still a tinted vanilla placeholder now has its own model.
+    - Trucks, drawn in 32 headings: the barrage truck with its 40-tube pack, the heavy rocket truck with four large tubes, the Quake truck with one rocket on a rail, and the two missile trucks as transporter-erector-launchers with the missile under a tarpaulin between split cabs. Deployed, a truck stands facing east with its jacks down and its launcher raised; the missile trucks swing a launch table out behind the rear axle and the missile lies along the truck until it is erected.
+    - Air defense, each after its real counterpart and turning to aim: the quad-barrel flak turret with its radar dish, the point-defense turret with a white radome over a rotary cannon, and five interceptor batteries told apart by their launchers (four box canisters, a twenty-tube block, twelve slim tubes, six tall canisters, and a larger six-pack with a fire-control array for the exo tier).
+    - Signal scanner (a turning loop antenna and dish), early-warning radar (a large turning lattice array), ground station (tracking dish and recorder racks), test range sensor (tracking camera), and the reverse-engineering workshop (an open hangar with a crane, an airframe section on trestles and benches).
+    - Derelict munitions bunker and missile silo, missile wrecks and debris.
+    - Icons for all of the above, the interceptors, flak shells, data and telemetry items, both propellants and the targeting remote, and technology icons for the whole tree.
+  Changes:
+    - Trucks are as long as they look (3 to 7 tiles) and the longer ones turn more slowly.
+---------------------------------------------------------------------------------------------------
+Version: 2.7.1
+Date: 2026-11-17
+  Features:
+    - Launch sound: a synthesized rocket-motor roar that comes up to thrust, crackles and fades as the missile climbs away. Like the explosions it reaches each player at the speed of sound, and far away it is a long low roll. It is muffled at first out of a silo. Rockets leaving a truck each make a short tearing whoosh.
+  Changes:
+    - Flight: the pitch-over is now a gradual gravity turn. The missile keeps climbing while its downrange speed builds from nothing, so the path bends over smoothly instead of snapping to the flight direction.
+    - ICBM silo: the flame is down the shaft and out of sight while the missile climbs out; only its glow and the smoke show, and the plume appears once the tail is well clear. Smoke also pours from the exhaust stacks.
+    - Much more smoke at launch: a thicker, longer-lasting cloud at the launcher that keeps spreading after liftoff, darker smoke mixed in, and a denser trail.
+  Graphics:
+    - Launch pads: the propellant lines now end at a fueling manifold by the tanks instead of running into the launch ring and up the tower.
+    - ICBM silo: the control bunker and the generator stand on foundation slabs instead of hanging over the apron's corners.
+---------------------------------------------------------------------------------------------------
+Version: 2.7.0
+Date: 2026-11-17
+  Features:
+    - Real flight: missiles and rockets are now flown by the mod instead of an engine projectile, which could only move at one speed. A missile climbs straight up off its launcher, pitches over and accelerates through its boost, then coasts along a ballistic arc at cruise speed. There is no jump from liftoff to flight any more. Rockets leave their tubes already angled downrange.
+    - In flight a round has its exhaust flame and a smoke trail until burnout, and a shadow on the ground that slides away as it climbs.
+    - New exhaust flame: a single clean plume, replacing the vanilla rocket jet with its side boosters.
+  Graphics:
+    - Launch sites restyled toward vanilla: brighter, rusting steel with highlights, pipe mains round the silo collar, corrugated hoses, pump sets and worn teal and lime machine housings. Hazard paint is a dull, chipped ochre and there is much less of it; tank colours are muted.
+    - Missiles: scorched tails, jet vanes in the nozzle, access hatches, stencilled marks and bare-metal fin edges.
+    - A standing missile sits inside the launch ring (the ring's near side is drawn in front of its foot) and casts a shadow across the deck.
+  Bugfixes:
+    - The ICBM no longer shows through the silo where it should be underground: the missile, the collar in front of it and the doors are now on separate draw layers.
+  Changes:
+    - Air defense engages the new flights where they actually are on screen. Interception odds are unchanged.
+---------------------------------------------------------------------------------------------------
+Version: 2.6.0
+Date: 2026-11-17
+  Features:
+    - Launch sequence: a missile no longer vanishes off the pad. On the fire command the engine ignites, flame and smoke build under it for a couple of seconds, then it lifts off slowly and accelerates away before the flight proper takes over. The launcher shows LAUNCHING and stays busy until it has gone. A fizzle, leak or pad explosion happens right there on the pad.
+    - Missiles are raised during launch prep: the round arrives lying on an erector arm, is swung up to vertical through the middle of prep, and the arm folds back down before it is ready. This happens on launch pads, heavy launch pads and both missile trucks.
+    - ICBM silo: the blast doors slide apart on their rails, the missile rises out of the lit shaft through smoke, and the doors close again behind it.
+    - The warhead you fitted is painted on the missile's nose, on the pad and in flight: HE yellow stripes (1 = 250 kg, 2 = 500 kg, 3 = 1000 kg), heavy HE red stripes (2 = 2000 kg, 3 = 5000 kg), fragmentation clusters a green nose and incendiary clusters an orange one with one white stripe per size, the kinetic slug bare concrete, the MIRV bus black with three yellow stripes.
+    - Every missile and rocket now flies in its own paint (a Kiln no longer looks like a Copy-3, thermobaric rockets have their orange nose).
+    - Warning lamps on the launch sites blink while they prep a missile, and fueling pads and the silo's stacks vent vapour.
+  Graphics:
+    - Rebuilt ICBM silo with far more mechanical detail: an open shaft with ring lights, ladder and cable trays, a bolted steel collar with a hazard lip, door rails on sleepers with hydraulic rams, a control bunker, exhaust stacks, a generator skid, masts and floodlights.
+    - Launch pads: a flame trench under a grating, an erector hinge and ram, valves, pumps, gas bottle racks, control cabinets, braced service towers with umbilical arms.
+  Changes:
+    - All missiles and rockets fly at half their previous speed (SRBM 2.5, MRBM 3, ICBM 2, rockets 1.25 tiles per tick).
+---------------------------------------------------------------------------------------------------
+Version: 2.5.0
+Date: 2026-11-17
+  Graphics:
+    - First part of the art pass: original models built and rendered in Blender (tools/blender/render.py, tools/sprites.py), replacing tinted vanilla placeholders.
+    - Missiles and rockets in flight are modelled on their real counterparts at one true scale: the Scud-style SRBMs with their long cone and small fins, the solid Vanguard with its ogive nose and three sets of fins, the MRBMs with the "baby-bottle" nose on the domestic copy, the two-stage Kiln in black and white, the stepped three-stage ICBM, and slim barrage, heavy, siege and Quake rockets.
+    - New launch pad, heavy launch pad and ICBM silo: steel plinths with hazard stripes, service towers, propellant tanks and piping.
+    - A ready missile now stands on its pad for everyone to see, in its own paint (derelicts dark green, corroded ones rusty, domestic copies sand), and a ready ICBM silo opens its doors.
+    - New icons for every missile, rocket, warhead, bomblet and missile part, and for the three launch sites.
+---------------------------------------------------------------------------------------------------
+Version: 2.4.0
+Date: 2026-11-16
+  Changes:
+    - The warhead slot only takes what the chosen missile can lift. Warheads come in weight classes (up to 500 kg, 1000 kg, 2000 kg, 5000 kg, MIRV), and each missile's launch prep allows the classes up to its limit, so the slot's list of allowed warheads is short and a heavier warhead won't go in at all.
+    - Warheads cost much more, about one explosive per 10 kg of HE plus fuzing electronics: 250 kg 25 explosives, 500 kg 50, 1000 kg 100, 2000 kg 200 plus 10 advanced circuits, 5000 kg 500 plus 10 processing units. Bigger ones take longer to build (30 s for a ton, 110 s for five).
+    - Bomblets have their own fuzes (a circuit each) and cost more; 10-bomblet clusters need advanced circuits. The MIRV bus needs 25 processing units and 20 low density structures on top of its three warheads.
+---------------------------------------------------------------------------------------------------
+Version: 2.3.0
+Date: 2026-11-16
+  Features:
+    - Explosions are heard at the speed of sound (343 m/s, 1 tile = 1 m): each player hears the boom when it reaches them, so a strike 1500 tiles away rumbles in about 4 seconds after the flash. Up close it's a sharp crack and blast, a few hundred tiles off a rounded boom with echoes, far away a deep rumble; bigger charges are louder and carry further (1000 kg: about 4000 tiles). New original, synthesized explosion sounds (tools/sounds.py rebuilds them).
+    - Heavy warheads: Heavy HE 2000 kg (Heavy warheads tech, after Reverse engineering: MRBM) for MRBMs and ICBMs, and Super-heavy HE 5000 kg (with ICBMs) for ICBMs only.
+    - Every missile, rocket and warhead tooltip now lists its stats. Warheads: weight, blast radii (destroyed / heavily / lightly damaged), bomblet effects and spread, and every missile that can carry it with the range it gets. Missiles: range with its design warhead, heaviest warhead, CEP, prep time, propellant, where it's fired from and flight speed.
+  Changes:
+    - Blast radii now follow real overpressure scaling: 1000 kg HE destroys out to 27 tiles, heavily damages to 45 and lightly to 100 (was 20 / 40 / 70). Multi-ton charges get more fireballs and smoke.
+    - Each missile has a heaviest warhead it can lift: Vanguard and Copy-2 ER 500 kg, Copy-1 1000 kg, MRBMs 2000 kg, Horizon ICBM 5000 kg (plus the MIRV bus). Range now depends on warhead weight against the missile's design load (SRBMs 500 kg, MRBMs 1000 kg, ICBM 2000 kg): lighter goes further, heavier less, between half and 1.5 times. This replaces the fixed range bonus per warhead.
+    - Horizon ICBM: 500 to 42000 tiles (heavier warheads reach less).
+    - MIRV bus: three 1000 kg reentry vehicles, 40 tiles apart (was three 250 kg, 25 apart).
+    - Infinite research: guidance refinement and interceptor guidance 4+ are now 5% per level (were 10%).
+    - The Improved reentry vehicle tech explains what a reentry vehicle is.
+---------------------------------------------------------------------------------------------------
+Version: 2.2.0
+Date: 2026-11-16
+  Features:
+    - Infinite research, cost doubling each level (production + utility + data packs):
+    - Missile range (after Two-stage solid missiles): +5% range per level for every missile, not rockets.
+    - Guidance refinement (after Guidance 3 and Improved RV 2): CEP down 10% per level for missiles and rockets.
+    - Interceptor guidance 4+ (air-defense branch, after Interceptor guidance 3): interceptor miss chance down 10% per level, so defenses keep pace with the missile side.
+---------------------------------------------------------------------------------------------------
+Version: 2.1.0
+Date: 2026-11-16
+  Features:
+    - Intercontinental missiles (production + utility + propulsion and guidance data, after Two-stage solid missiles and Improved RV 1): the ICBM silo (7x7, fixed, 5-minute prep, no pipes) and the Horizon ICBM. It reaches anywhere on the map at least 1000 tiles away, with any warhead. Every enemy force always gets the launch and incoming alerts, with or without radar.
+    - Multiple reentry vehicles (after ICBMs and the maneuvering RV): the MIRV bus, a warhead-slot item for ICBMs only. It releases three 250 kg HE reentry vehicles aimed 25 tiles apart around the target, each engaged by air defense on its own, so it saturates batteries.
+    - Exo-atmospheric battery (air-defense branch, after the high-altitude battery and Interceptor guidance 3): meets MRBMs and ICBMs 150 tiles before impact, for anything landing within 200 tiles. Against a MIRV it shoots at the bus before it splits, and a kill takes all three reentry vehicles. It can't engage rockets or SRBMs. Hit-to-kill interceptors cost processing units, low density structure and rocket fuel.
+    - New "Intercontinental missiles" entry in the turret engage panel. Interceptor, Sling and high-altitude batteries have small chances against them; guns and counter-rocket batteries can't engage them.
+  Changes:
+    - With an ICBM chosen, the remote draws only its minimum-range ring (its reach is the whole map).
+---------------------------------------------------------------------------------------------------
+Version: 2.0.0
+Date: 2026-11-16
+  Features:
+    - Improved reentry vehicle 1-2 (after Airframe 2 and Guidance 2): for every missile (not rockets), each level cuts CEP by 30% on top of guidance research and saves 35% of reentry breakups.
+    - Maneuvering reentry vehicle (after Improved RV 2 and Guidance 3): enemy air defense has 20% lower kill chances against your missiles. Rockets are unaffected. Volleys and interceptor guidance research are the defender's answer.
+---------------------------------------------------------------------------------------------------
+Version: 1.9.0
+Date: 2026-11-16
+  Features:
+    - Two-stage solid missiles (blue + utility + propulsion and airframe data, after Solid propellant and Reverse engineering: MRBM): the Kiln two-stage MRBM. About 1300 tiles, any warhead, no fueling, 60-second prep on a heavy launch pad.
+    - New failure for two-stage missiles: stage separation. The upper stage never lights and the missile tumbles in around 40% of the way.
+    - Heavy missile truck: carries one Kiln and its warhead (liquid MRBMs stay on pads). Deploying takes 3 minutes. Once it stands up, enemies with radar coverage there or an early-warning radar within 600 tiles are alerted and get a 5-minute map marker, before it can fire.
+  Changes:
+    - Each missile truck's prep recipes unlock with that truck's own tech.
+---------------------------------------------------------------------------------------------------
+Version: 1.8.0
+Date: 2026-11-16
+  Features:
+    - Solid propellant (blue + propulsion and guidance data, after Extended-range SRBM): the solid rocket motor and the Vanguard solid SRBM. No fueling, so it can't leak or corrode. It erects in 20 seconds on a pad, 30 on the missile launcher truck (no propellant barrels), and keeps as long as you like.
+    - The price of a solid motor: about 250 tiles of range and warheads up to 500 kg only. A launcher holding a heavier warhead for it waits, shown in alt mode as "warhead too heavy". Its CEP is tighter than the liquid copies'.
+  Changes:
+    - Cluster warheads now have a weight (3 bomblets 300 kg, 6 500 kg, 10 800 kg), so the 10-bomblet cluster doesn't fit the Vanguard.
+---------------------------------------------------------------------------------------------------
+Version: 1.7.1
+Date: 2026-11-16
+  Changes:
+    - Missiles and rockets fly at half their previous speed again (SRBM 5, MRBM 6, rockets 2.5 tiles per tick) so the flights are easy to watch.
+    - Barrage and thermobaric rockets scatter in a wider ellipse stretched along the line of fire, like a real multiple-rocket salvo.
+    - The deploying / stowing countdown now shows under the truck, clear of the alt-mode status.
+  Bugfixes:
+    - Inserters can now load warheads: a launcher waiting for one takes it from the inserter feeding it. Inserters can't fill module slots on their own.
+    - Signal marks made before 1.7 now also disappear as soon as their derelict is mined.
+---------------------------------------------------------------------------------------------------
+Version: 1.7.0
+Date: 2026-11-16
+  Features:
+    - Warhead slot: launch pads, the heavy launch pad and the missile launcher truck have one warhead slot. Pick the missile body in launch prep (one recipe per missile, not per warhead) and put any warhead in the slot; it is fitted during prep. A body with an empty slot waits, shown in alt mode as "needs a warhead".
+    - Thermobaric barrage rockets (Thermobaric rockets tech: blue + military + warhead data, after Cluster warheads): a fuel-air warhead with about three times the blast of a standard rocket, a fire pulse and burning ground. The barrage truck's deployed launcher now picks standard or thermobaric reloads.
+    - /bmp-hostile (admin, for testing): hands the air-defense turret under the cursor to a hostile target-range force and back, so you can watch your own missiles being engaged in single player.
+  Changes:
+    - Workshop mating and demating are gone, along with the mated round items. Existing mated rounds disappear from saves; rebuild them as bodies plus warheads.
+    - Warheads are now warhead-slot items (module-type). They fit only launch pads, never other machines or beacons, and pads ignore beacons.
+    - The targeting remote is back to one list, now of the rounds your launchers actually hold (missile plus warhead) with counts and range. The choice sticks when its last round fires.
+    - Range rings: with "Any round" there is no fill, only outlines. Launchers merge only with others of the same reach, and each reach has its own colour, so short-range rockets stay visible next to MRBMs.
+    - Signal scanner marks disappear the moment their derelict is mined or destroyed.
+---------------------------------------------------------------------------------------------------
+Version: 1.6.0
+Date: 2026-11-15
+  Features:
+    - Alt-mode status above every launch pad and deployed truck: the round, prep progress with seconds left, READY, or how long it has been fueled, plus a progress bar (blue in prep, green ready, orange once a fueled missile starts to corrode). Refreshed every second.
+    - Targeting remote: pick a missile, then a warhead, instead of one entry per combination. The choice sticks even when the last matching round has fired. Pad labels update live while you hold the remote.
+    - Range rings merge: with several launchers only the outer edge of their combined reach is drawn, so big batteries stay readable.
+    - Deployed rocket trucks show their cargo: click a stack to take it, or load what's in your hand.
+  Changes:
+    - Launch prep, mate and demate recipes sit in one row per missile body, ordered by warhead, and so do mated rounds in inventories.
+    - Truck trunks hold barrage 4, heavy 3, Quake 2 and missile truck 4 slots.
+    - Launch pads take both propellants on their north side. Existing pads need their pipes reconnected.
+    - A fueled missile left more than 10 minutes can leak on the pad by itself (about 2% a minute), as well as being riskier to launch.
+    - Signal scanner is slower (about every 6 minutes) and no longer charts or pinpoints: it marks a 30-tile circle the derelict lies somewhere inside. The mark goes away once the derelict is mined.
+---------------------------------------------------------------------------------------------------
+Version: 1.5.0
+Date: 2026-11-15
+  Features:
+    - Reliability level 3 for propulsion, airframe, guidance and warhead (utility science + data). A fully researched, experienced Copy-1 now flies nominally about 80% of the time.
+    - Interceptor guidance 3 (utility science + guidance data).
+  Balancing:
+    - Interceptor guidance now cuts the miss chance by 25% per level (was 40%), so three levels plus firing experience take the best battery to about 85% against a lone missile rather than past 90%. Volleys still get through.
+---------------------------------------------------------------------------------------------------
+Version: 1.4.0
+Date: 2026-11-15
+  Features:
+    - Derelict missile silos: very rare (about 7 within 1500 tiles), more than 800 tiles out, each holding one derelict MRBM. Map setting for their frequency; existing saves get silos seeded into land already generated.
+    - Silo survey tech (blue): signal scanners also find silos. Mining a silo completes the MRBM program tech (a research trigger).
+    - MRBMs, inspired by the Nodong / Shahab-3 generation: about 1300 tiles, 1000 kg warhead. Derelict and corroded MRBMs fire straight away; tear one down for its MRBM engine. Reverse engineering: MRBM gives the domestic MRBM engine and the Copy-3 MRBM body (mates with every warhead).
+    - Heavy launch pad (5x5): 3-minute prep, 150 missile fuel + 300 oxidizer per MRBM.
+    - Air defense gets odds against medium-range missiles: High-altitude 30%, Sling 12%, the rest near zero. The Engage panel lists them.
+    - Early-warning radar (Early warning tech, blue): enemy launches and impacts within 600 tiles of a powered one raise the launch and incoming alerts, even without radar coverage there.
+---------------------------------------------------------------------------------------------------
+Version: 1.3.0
+Date: 2026-11-15
+  Features:
+    - Signal scanner (Signal scanning tech, red + green, right after Rocket artillery): a radar tuned to the beacons of derelict bunkers. About every 2 minutes it charts and pins the nearest derelict your force hasn't found, within 1500 tiles. If it hears nothing, it listens further out.
+    - Derelict munitions recovery is now completed by mining a munitions bunker (a research trigger), so the tech screen says what to do. It needs Signal scanning first.
+    - Tips & tricks: a Ballistic Missile Program section covering the progression, derelict bunkers, telemetry and research, fueling, rocket and missile trucks, and air defense.
+    - Tech descriptions point to the next step.
+---------------------------------------------------------------------------------------------------
+Version: 1.2.0
+Date: 2026-11-15
+  Features:
+    - Copy-2 ER SRBM (Extended-range SRBM tech, blue science, after all four reverse-engineering techs): a stretched Copy-1 with two airframe sections, about 450 tiles with a 500 kg warhead (min 60).
+    - It is less accurate than the Copy-1, starts less reliable, and its long airframe breaks up on reentry far more often than in boost. Mates with every warhead and fires from pads and the missile launcher truck.
+---------------------------------------------------------------------------------------------------
+Version: 1.1.0
+Date: 2026-11-15
+  Features:
+    - Missile launcher truck (Mobile missile launchers tech, red + green + military + propulsion data): carries one SRBM and its propellant in barrels. Deploy (60 s), pick the round, and it erects and fuels the missile in 90 s with no power or pipes. Fire, stow, drive away.
+    - Each launch uses 1 missile fuel barrel and 2 oxidizer barrels; the empties go back aboard.
+    - Fires every SRBM round: derelict, corroded and Copy-1 with any warhead. Fueled missiles corrode on the truck just as on a pad.
+  Changes:
+    - Stowing any rocket truck mid-reload returns everything that reload had used.
+---------------------------------------------------------------------------------------------------
+Version: 1.0.0
+Date: 2026-11-15
+  Features:
+    - Liquid fueling. SRBMs burn missile fuel (petroleum gas + coal) and oxidizer (sulfuric acid + water), both made in chemical plants and unlocked by Reverse engineering. Pipe them into the launch pad: fuel and oxidizer each have their own input.
+    - Launch prep for SRBMs now erects and fuels the missile: 60 s, 50 fuel and 100 oxidizer.
+    - Fueling can spring a propellant leak: fire on the pad and the missile is scrapped. Rare, and propulsion research makes it rarer.
+    - A fueled missile left waiting is eaten by its oxidizer: after 10 minutes every extra minute adds 2% chance of a leak or pad explosion at launch, up to 50%. You get a warning at 10 minutes, and the range-ring label shows how long it has been fueled.
+  Changes:
+    - Reverse engineering now also needs Sulfur processing.
+---------------------------------------------------------------------------------------------------
+Version: 0.11.1
+Date: 2026-11-15
+  Balancing:
+    - Counter-rocket battery: about 1.5 engagements a second (was 3). Barrage 50%, heavy 60%, siege 50%, Quake 40%, missiles 5%. Its interceptor now costs about what a barrage rocket does (2 explosives, 3 steel, 2 advanced circuits, 3 solid fuel), so saturation salvos stay a real option.
+    - Missile defense brought down so a fully researched, experienced High-altitude battery stops about 85% of lone missiles and volleys get through: High-altitude 50% base (siege 15%, Quake 30%), Sling 35% (barrage 30%, heavy 50%, siege 55%, Quake 60%), Interceptor battery 25% (Quake 28%).
+---------------------------------------------------------------------------------------------------
+Version: 0.11.0
+Date: 2026-11-15
+  Features:
+    - Interceptor classes, each matched to the threat of its era, with its own battery, interceptor and tech:
+    - Interceptor battery (existing): an adapted air-defense system from the first Scud war. Poor odds all round: rockets 15-30%, missiles 30%.
+    - Counter-rocket battery (blue + military): cheap interceptors, 3 per second, 45 tiles. Barrage 70%, heavy 65%, siege 55%, Quake 40%, missiles 10%.
+    - Sling battery (+ utility science): 80 tiles. Barrage 35% (off by default), heavy 55%, siege 60%, Quake 65%, missiles 50%.
+    - High-altitude battery (+ utility science): 120 tiles, the missile killer. Siege 20%, Quake 35%, missiles 70%; can't engage barrage or heavy rockets.
+    - Every battery learns from firing, interceptor guidance research and quality, and reports to a nearby ground station.
+  Changes:
+    - Quake rockets fail about 20% of the time before research.
+---------------------------------------------------------------------------------------------------
+Version: 0.10.1
+Date: 2026-11-15
+  Features:
+    - Air-defense target picker: a panel beside each flak, point-defense and interceptor turret lists what it can engage, with the kill chance; tick or untick each. Copy-paste settings carries it to other turrets of the same kind.
+  Changes:
+    - Kill chances step down with target size and speed. Flak: barrage 40%, heavy 30%, siege 22%, Quake 12%, missiles 2%. Point defense: 60%, 48%, 38%, 25%, 12%. Interceptors: 30% against everything (before learning and research).
+    - Interceptor batteries still hold fire on barrage and heavy rockets by default; tick them in the panel to spend interceptors on them.
+    - Quake rockets fail about 10% of the time before research (was ~28%).
+---------------------------------------------------------------------------------------------------
+Version: 0.10.0
+Date: 2026-11-15
+  Features:
+    - Heavy rocket truck (Heavy rocket artillery tech, blue + military): pick a reload of 12 heavy rockets (90 kg) or 4 siege rockets (175 kg), out to 120 tiles. 45 s deploy/stow, 3 min reload. Rockets cost rocket fuel.
+    - Quake rocket truck (Quake rocket tech, after Reverse engineering): one huge unguided rocket with a 300 kg warhead, 60-200 tiles, wide scatter. 60 s deploy/stow, 5 min reload, very expensive.
+    - Interceptor batteries engage siege and Quake rockets (not barrage or heavy rockets); flak and point-defense engage all rockets, with lower odds against the big ones.
+  Changes:
+    - A rocket truck keeps its chosen reload across stow and deploy.
+---------------------------------------------------------------------------------------------------
+Version: 0.9.0
+Date: 2026-11-15
+  Features:
+    - Air defense. Enemy missiles and rockets landing near a defended site can be shot down in mid-air: an air burst, then falling debris that can still do damage.
+    - Flak turret (Flak tech, red + green): cheap, burns flak shells, 25-tile radius, about one engagement a second. Good against rockets, poor against missiles. Also fires on ground targets.
+    - Point-defense turret (Point defense tech): radar-guided rotary cannon, 20-tile radius, two engagements a second, 2 bullet magazines and 0.5 MJ each. Needs power. Good against rockets, some chance against missiles.
+    - Interceptor battery (Missile interception tech): fires crafted interceptor missiles at missiles landing within 60 tiles, one every 2 seconds. Ignores small rockets. Interceptors start unreliable (30%) and improve with each one fired, with Interceptor guidance 1-2 research and with quality.
+    - Interceptor engagements send guidance telemetry to a ground station within 50 tiles, so defenders can research interceptor guidance without the missile tree.
+    - Each site engages one projectile at a time and up to two sites fire at each projectile (the second only if the first misses), so salvos and volleys saturate defenses.
+    - Salvo reports count rockets shot down; missile intercepts are reported to both sides.
+    - Startup setting to disable air defense.
+---------------------------------------------------------------------------------------------------
+Version: 0.8.2
+Date: 2026-11-15
+  Changes:
+    - Missile and rocket flight speeds halved so the arc is easier to follow.
+---------------------------------------------------------------------------------------------------
+Version: 0.8.1
+Date: 2026-11-15
+  Changes:
+    - Missiles and rockets fly at realistic speeds (SRBM ~1.2 km/s, rocket ~0.6 km/s). Incoming alerts only appear when there's at least 2 s of warning; the flight time setting can slow them down.
+    - Firing missiles now needs Reverse engineering, which unlocks the launch pad. Derelict munitions recovery unlocks teardown and study instead.
+    - Rocket truck deploy and stow take 30 s; a salvo reload takes 2 minutes.
+    - Barrage rockets cost more (5 explosives, 4 steel, 4 solid fuel, 1 circuit each).
+    - Rocket salvos give almost no telemetry, and their impacts no longer feed test range sensors or leave wrecks.
+---------------------------------------------------------------------------------------------------
+Version: 0.8.0
+Date: 2026-11-15
+  Features:
+    - Rocket artillery tech (before derelict munitions recovery): Barrage rocket truck and barrage rockets.
+    - Deploy / stow: stop the truck and deploy it (10 s) into a launcher that fires 40-rocket salvos with the targeting remote; stow it (10 s) to drive away. A loaded salvo and spare rockets ride along.
+    - Rocket salvos ripple over 20 s with wide scatter; each rocket can fail on its own. One salvo report and telemetry set per salvo.
+    - /bmp-bunkers admin command lists the nearest derelict munitions bunkers with map pins.
+    - Startup setting to disable rocket artillery.
+  Changes:
+    - Munitions bunkers are 1.6x larger so they're easier to spot.
+    - Small rocket warheads use lighter explosion effects so salvos stay smooth.
+---------------------------------------------------------------------------------------------------
+Version: 0.7.0
+Date: 2026-11-15
+  Features:
+    - Derelict munitions bunkers spawn beyond 250 tiles from the origin; mine them for derelict SRBMs.
+    - Launch detection: forces with radar coverage of a launch site or impact point get alerts and a temporary map marker.
+    - Settings: blast damage multiplier, flight time multiplier (startup); launch alerts, bunker frequency (map).
+  Changes:
+    - Import depot removed; "Foreign missile supplier" is now "Derelict munitions recovery". Imported/aged SRBMs are now Derelict/Corroded SRBMs.
+    - Missile flight time scales with distance (300 tiles ~17 s) so targets get warning.
+---------------------------------------------------------------------------------------------------
+Version: 0.6.2
+Date: 2026-11-15
+  Changes:
+    - Missile targeting remote now comes from the shortcut bar, like the artillery remote, so it works in map view. No longer crafted.
+    - Denser, more opaque dust clouds and smoke columns.
+    - Reverted the thick map-view range rings.
+---------------------------------------------------------------------------------------------------
+Version: 0.6.1
+Date: 2026-11-15
+  Bugfixes:
+    - Dust clouds and smoke columns vanished after ~2 s instead of lingering (smoke animation wasn't looping).
+    - Range rings and pad labels were too thin to see in the full map view.
+---------------------------------------------------------------------------------------------------
+Version: 0.6.0
+Date: 2026-11-15
+  Features:
+    - Inert kinetic warhead: first warhead tier, unlocked with Reverse engineering. Can't dud, still craters.
+    - Explosions kick up long-lasting dust clouds and smoke columns, with staggered fireballs and smouldering.
+  Changes:
+    - Cluster submunitions land in a tighter pattern.
+    - Range rings are solid, with the reachable area and the too-close zone shaded.
+  Bugfixes:
+    - Pad labels showed raw [item=...] text instead of the icon.
+---------------------------------------------------------------------------------------------------
+Version: 0.5.0
+Date: 2026-11-15
+  Features:
+    - Realistic blast scaling by warhead mass: craters, destroyed/heavy/light damage rings, camera shake, smoke and fires.
+    - Failures are violent: pad explosions are a propellant fireball, breakups rain burning debris, duds still crater.
+    - Range, warhead and blast radius shown in item tooltips and in the remote's round list.
+    - Range rings and labels for ready and in-prep pads, in the world and on the map.
+  Changes:
+    - Ground station has one slot per telemetry type, test sensor one per type it records; telemetry stacks to 500.
+    - Missile wrecks are bigger and give more wreckage; breakups also scatter small debris.
+---------------------------------------------------------------------------------------------------
+Version: 0.4.0
+Date: 2026-11-15
+  Features:
+    - Launch pad uses launch prep recipes: pick the round, 20 s to erect, then one missile ready to fire.
+    - Range rings for ready pads while holding the targeting remote, in the world and on the map.
+    - Demate rounds and disassemble warheads in the missile workshop.
+    - Warhead progression: 1000 kg HE, then lightweight HE, cluster, and advanced submunitions techs.
+  Changes:
+    - Ground station and test sensor use slot filters, so only telemetry can be inserted.
+    - Warhead casing no longer needs explosives; HE fill is added per warhead size.
+    - Existing launch pads are removed when updating.
+---------------------------------------------------------------------------------------------------
+Version: 0.3.0
+Date: 2026-11-15
+  Changes:
+    - Warheads are mated to missile bodies in the missile workshop; pads hold ready rounds only.
+    - Launch pad, ground station and sensor are plain containers again; anything they can't hold is returned or dropped.
+    - Missile remote picks a loaded round that can actually reach the target, and says why when none can.
+  Bugfixes:
+    - Remote failing to find pads until pads were linked and unlinked.
+    - "Any" selection picking a cluster round that couldn't reach the target.
+---------------------------------------------------------------------------------------------------
+Version: 0.2.0
+Date: 2026-11-15
+  Features:
+    - Warheads: HE 250/500/1000 kg and cluster warheads with 3/6/10 fragmentation or incendiary bomblets.
+    - Telemetry ground station; telemetry is analyzed into data in the missile workshop.
+    - Missile remote panel: pick loaded missile and warhead, shift-drag to link pads.
+  Changes:
+    - Launch pad accepts only missiles and warheads; ground station and sensor are output-only.
+    - Existing launch pads, ground stations, sensors and loaded missiles are removed when updating.
+---------------------------------------------------------------------------------------------------
+Version: 0.1.0
+Date: 2026-11-15
+  Features:
+    - Launch pad, targeting remote, import depot, reverse engineering workshop, test range sensor.
+    - Imported SRBM with aging, reverse engineering into the domestic Copy-1 SRBM.
+    - Per-subsystem failure model and telemetry data research.

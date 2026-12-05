@@ -1,0 +1,9 @@
+{
+  "name": "ballistic-missile-program-fx",
+  "version": "1.0.0",
+  "title": "Ballistic Missile Program: explosion graphics",
+  "author": "Wilexcess",
+  "factorio_version": "2.1",
+  "description": "The explosion sheets of Ballistic Missile Program, in their own download (the mod portal's size cap). Installed with it; does nothing alone.",
+  "dependencies": ["base >= 2.1"]
+}
