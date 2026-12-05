@@ -7,6 +7,10 @@ radars hear launches, and flak, point defense and interceptor batteries shoot do
 
 **Discord:** https://discord.gg/X6cdTcU25R
 
+## Trailer
+
+https://github.com/user-attachments/assets/418af1e9-6bc6-415e-94d8-cceddc5235fe
+
 ## The two mods
 
 | Folder | Mod | What it is |
