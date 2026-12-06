@@ -1,9 +1,9 @@
 {
   "name": "ballistic-missile-program",
-  "version": "3.2.9",
+  "version": "3.3.0",
   "title": "Ballistic Missile Program",
   "author": "Wilexcess",
   "factorio_version": "2.1",
   "description": "Build a ballistic missile program from imported missiles to domestic designs. Early missiles fail often; launch, test and tear them down to learn.",
-  "dependencies": ["base >= 2.1", "space-age", "ballistic-missile-program-fx >= 1.0.0"]
+  "dependencies": ["base >= 2.1.20", "space-age", "ballistic-missile-program-fx >= 1.0.0"]
 }

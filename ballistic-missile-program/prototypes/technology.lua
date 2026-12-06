@@ -205,7 +205,7 @@ for s, icon in pairs(icons) do
 end
 
 -- Reentry vehicles (missiles, not rockets): improved RVs tighten CEP and survive reentry; the maneuvering RV jinks
--- past interceptors (control.lua MANEUVER).
+-- past interceptors (scripts/constants.lua MANEUVER).
 local rv_effect = {{type = "nothing", effect_description = {"bmp.tech-improved-rv"}}}
 data:extend({
   tech("bmp-improved-rv-1", "low-density-structure", {"bmp-airframe-2", "bmp-guidance-2"}, 200,

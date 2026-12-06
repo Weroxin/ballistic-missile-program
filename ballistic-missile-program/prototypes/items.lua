@@ -68,8 +68,15 @@ for name, d in pairs(require("airdefense")) do
   end
 end
 local flak = table.deepcopy(data.raw.ammo["firearm-magazine"].ammo_type)
-for _, e in pairs(flak.action[1].action_delivery[1].target_effects) do
-  if e.type == "damage" then e.damage.amount = 6 end
+local function as_array(value)
+  return value and (value.type and {value} or value) or {}
+end
+for _, action in pairs(as_array(flak.action)) do
+  for _, delivery in pairs(as_array(action.action_delivery)) do
+    for _, e in pairs(as_array(delivery.target_effects)) do
+      if e.type == "damage" then e.damage.amount = 6 end
+    end
+  end
 end
 data:extend({
   {type = "ammo", name = "bmp-flak-shells", icons = icon("explosive-cannon-shell", {0.75, 0.8, 0.5}), subgroup = "bmp-air-defense",

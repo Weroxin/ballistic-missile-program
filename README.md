@@ -26,7 +26,7 @@ The main mod requires the explosion graphics mod. Each folder is exactly what sh
   it automatically.
 - **By hand:** copy both folders into your Factorio `mods` folder (on Windows `%APPDATA%\Factorio\mods`).
 
-Requires Factorio 2.1 and the Space Age expansion.
+Requires Factorio 2.1.20 or newer and the Space Age expansion.
 
 ## Features
 

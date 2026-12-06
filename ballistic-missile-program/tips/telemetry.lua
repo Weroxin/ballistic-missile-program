@@ -7,6 +7,7 @@ pad.destructible = false
 s.create_entity{name = "bmp-ground-station", position = {-6, 0}, force = "player", raise_built = true}
 local lab = s.create_entity{name = "bmp-telemetry-lab", position = {7, 0}, force = "player", raise_built = true}
 c.power(s, 3.5, 2.5)
+c.power(s, -6.5, 2.5) -- (the station's own pole, clear of its footprint)
 lab.set_recipe("bmp-analyze-propulsion")
 
 tip_story_init({{

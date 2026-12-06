@@ -1,5 +1,5 @@
 -- The blast door's end posts and shadow. The game draws the plain door itself, opening with the gate
--- (prototypes/entities.lua); a door segment gets a post at each end where no other door segment of the same
+-- (prototypes/entities/walls.lua); a door segment gets a post at each end where no other door segment of the same
 -- orientation continues it, and the shadow of the variant that matches (tools/doorcaps.py cut the posts out of the
 -- four rendered variants: 0 none, 1 west / south end, 2 east / north end, 3 both).
 local SPR = require("prototypes.sprites").entity

@@ -1,7 +1,7 @@
 -- Tips & tricks scene (bmp-air-defense): an enemy barrage salvo coming down on a defended spot; flak, point defense and
 -- a counter-rocket battery shoot rockets out of the sky, the rest land behind them.
 local c = require("__ballistic-missile-program__/tips/common")
-if not prototypes.entity["bmp-flak-turret"] or not prototypes.entity["bmp-barrage-launcher"] then return end -- (switched off in the mod settings)
+if not settings.startup["bmp-rocket-artillery"].value or not settings.startup["bmp-air-defense"].value then return end
 local s = c.setup({0, -2}, 1.4)
 local red = game.forces["red"] or game.create_force("red")
 red.research_all_technologies()
@@ -18,6 +18,7 @@ end
 c.power(s, 1.5, 3.5)
 -- the enemy's launcher, out of the picture to the north
 local l = s.create_entity{name = "bmp-barrage-launcher", position = {0, -50}, force = red, raise_built = true}
+l.destructible = false
 
 tip_story_init({{
   {name = "start", init = function() c.load(l, "bmp-barrage-rocket", nil, 40) end,

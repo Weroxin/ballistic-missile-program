@@ -61,7 +61,7 @@ return {
   },
   -- Horizon: a solid ICBM fired from the fixed ICBM silo (silo = true, prep in seconds): 500-42000 tiles with up to
 -- 2000 kg, less with the heavier warheads.
-  -- Every enemy sees its launch (control.lua warn). Its own family, so only the upper air-defense tiers stand a chance.
+  -- Every enemy sees its launch (early_warning.lua warn). Its own family, so only the upper air-defense tiers stand a chance.
   ["bmp-horizon-icbm"] = {
     projectile = "icbm", range = 42000, max_range = 42000, min_range = 500, payload = 2000, max_warhead = 5000, pad_mass = 3000, breakup_mass = 800, speed = 2, silo = true,
     prep = 300, stages = 2, cep = 0.004, reentry_share = 0.5, tech = "bmp-icbm",

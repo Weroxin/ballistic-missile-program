@@ -1,4 +1,31 @@
 ---------------------------------------------------------------------------------------------------
+Version: 3.3.0
+Date: 2026-12-06
+  Changes:
+    - Interceptor batteries launch with the game's own ground smoke, drawn under the battery, instead of the launch cloud that covered them; their canister covers no longer fly off.
+    - The mod's scripts are split into smaller files. Nothing changes in play and saves load as before.
+  Bugfixes:
+    - The dust off a rocket truck's wheels is drawn under the truck (on sand it was drawn over it) and comes off its own wheels.
+    - Mining a rocket launcher during its salvo gives back the rockets it hadn't fired yet.
+    - A rocket launcher that finishes reloading during its salvo takes no new target until the salvo is done (a second order sent its rack back to rest while it was still firing).
+    - Deploying and stowing a truck keeps the fuel item burning in its engine.
+    - Pasting settings from one air-defense turret to another no longer causes a script error.
+    - Air-defense turrets switched off by a circuit condition or a script no longer engage missiles, and a turret handed to another force no longer fires shots booked before.
+    - Missile trails no longer go missing for the rest of a flight after the part laid while nobody watched has all been seen.
+    - The targeting remote drops launchers that were mined or stowed (their range rings stayed, and a stale link could make a strike find no launcher) and shows a changed round straight away.
+    - Turning rocket artillery off in a save with rocket trucks deployed no longer crashes when they fire; turning air defense off drops interceptor shots already booked.
+    - A telemetry station rebuilt on the same spot keeps its power.
+    - Launchers, telemetry stations, radars and air-defense sites cloned in the map editor, or moved by another mod's script, keep working. Merging two forces keeps the launch experience and found derelicts. A removed player's remote settings no longer pass to a new player.
+    - The MIRV bus's description says its reentry vehicles come down 40 tiles from the target center (they are about 69 tiles from one another).
+    - Tips and tricks: the rocket truck, air defense, fueling and telemetry scenes no longer break or stall; with rocket artillery off the rocket truck scene shows the missile truck.
+    - The self-test command no longer changes the map's random rolls.
+  Optimizations:
+    - Less work when objects registered by other mods are destroyed; destroyed air-defense sites are forgotten at once.
+  Compatibility:
+    - Requires Factorio 2.1.20 or newer (the fuel button uses the item fuel categories that version introduced).
+    - Other mods that reshape the vanilla firearm magazine's damage, or the car's sounds or animation, no longer stop the game from loading.
+
+---------------------------------------------------------------------------------------------------
 Version: 3.2.9
 Date: 2026-12-06
   Bugfixes:

@@ -25,8 +25,8 @@ local w = {
     parts = {["advanced-circuit"] = 10}},
   ["bmp-warhead-he-5000"] = {kind = "he", mass = 5000, explosives = 500, steel = 150, casings = 4, tech = "bmp-icbm",
     parts = {["processing-unit"] = 10}},
-  -- MIRV bus: splits into `count` reentry vehicles carrying `rv` each, aimed `footprint` tiles apart around the
-  -- target. Only an ICBM can lift it (icbm_only). Built from its RVs plus the bus that steers them.
+  -- MIRV bus: splits into `count` reentry vehicles carrying `rv` each, aimed `footprint` tiles from the target
+  -- center. Only an ICBM can lift it (icbm_only). Built from its RVs plus the bus that steers them.
   ["bmp-warhead-mirv"] = {kind = "mirv", count = 3, rv = "bmp-warhead-he-1000", footprint = 40, mass = 3300,
     icbm_only = true, tech = "bmp-mirv", parts = {["processing-unit"] = 25, ["low-density-structure"] = 20}},
 }

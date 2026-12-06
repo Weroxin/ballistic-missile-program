@@ -1,0 +1,318 @@
+-- The missile remote: which launcher fires at a target (strike), the range rings and labels, its panel, and the
+-- selections that link launchers or fire.
+local constants = require("scripts.constants")
+local geometry = require("scripts.geometry")
+local registry = require("scripts.registry")
+local launching = require("scripts.launch")
+local round_key, truck_def, round_range = constants.round_key, constants.truck_def, constants.round_range
+local round_icons, MAX_RING, loaded = constants.round_icons, constants.MAX_RING, constants.loaded
+local missiles = constants.missiles
+local bearing, distance = geometry.bearing, geometry.distance
+local status_of = registry.status_of
+local launch = launching.launch
+
+local function player_state(index)
+  storage.players[index] = storage.players[index] or {pads = {}}
+  return storage.players[index]
+end
+
+local function pads_for(surface, force, linked)
+  local pads = {}
+  for k, p in pairs(storage.pads) do
+    local e = p.entity -- (a dead one is pruned by pad_tick, which drops its hull too)
+    if e.valid and e.surface == surface and e.force == force and (not next(linked or {}) or linked[k]) then
+      pads[#pads + 1] = p
+    end
+  end
+  return pads
+end
+
+-- Does a round fit the remote's choice? sel.round = round_key(item, warhead), or nil for any round.
+local function matches(sel, item, warhead)
+  return not sel.round or sel.round == round_key(item, warhead)
+end
+
+-- Degrees the target lies outside a rocket truck's arc, or nil.
+local function off_arc(p, target)
+  local R = truck_def(p.entity.name)
+  R = R and R.rack
+  if not R then return nil end
+  local off = math.abs(((bearing(p.entity.position, target) - (p.heading or 0.25) + 0.5) % 1 - 0.5) * 360)
+  return off > R.arc and R.arc or nil
+end
+-- Closest ready pad (holding a matching round) that can reach the target. On failure: nil plus a locale error.
+local function find_pad(surface, force, target, opts)
+  local best, nearest, arc
+  for _, p in pairs(pads_for(surface, force, opts.pads)) do
+    local r = p.ready
+    if r and not p.salvo and matches(opts, r.item, r.warhead) and not storage.transitions[p.entity.unit_number] then
+      local min, max = round_range(r.item, r.warhead, force)
+      local d = distance(p.entity.position, target)
+      if d >= min and d <= max then
+        local off = off_arc(p, target)
+        if off then arc = off
+        elseif not best or d < best.d then best = {pad = p, d = d} end
+      elseif not nearest or d < nearest.d then
+        nearest = {d = d, min = min, max = max}
+      end
+    end
+  end
+  if best then return best end
+  if arc then return nil, {"bmp.out-of-arc", arc} end
+  if nearest then return nil, {"bmp.out-of-range", math.floor(nearest.d), nearest.min, math.floor(nearest.max)} end
+  return nil, {"bmp.no-pad"}
+end
+
+-- Returns the outcome, or nil plus a locale error.
+local function strike(surface, force, target, opts)
+  local c, err = find_pad(surface, force, target, opts or {})
+  if not c then return nil, err end
+  return launch(c, target)
+end
+
+local function clear_renders(index)
+  for _, obj in pairs(storage.renders[index] or {}) do
+    if obj.valid then obj.destroy() end
+  end
+  storage.renders[index] = nil
+end
+
+-- Remote labels: "[round] status  range", kept live while the remote is held.
+local function update_labels(index)
+  for _, l in pairs(storage.labels[index] or {}) do
+    if l.obj.valid and l.pad.entity.valid then
+      local min, max = round_range(l.item, l.warhead, l.pad.entity.force)
+      l.obj.text = {"", round_icons(l.item, l.warhead), " ", status_of(l.pad), "  ", {"bmp.tt-range-value", min, max}}
+    end
+  end
+end
+
+-- Which parts of each launcher's range edges show in a group of same-reach launchers (the rest lies inside another
+-- one's coverage, min < d < max): per launcher {max = ..., min = ...}, each true (the whole circle) or the visible
+-- segments {from, to}. Launchers don't move, so a layout is worked out once (RINGS, by positions and reach): a
+-- launcher becoming ready or not only changes colours. Squared distances, and only neighbours that can reach the edge.
+local RINGS = {n = 0, by = {}}
+local function ring_edges(group)
+  local key = {group[1].min .. ":" .. group[1].max}
+  for i, en in ipairs(group) do key[i + 1] = en.pos.x .. "," .. en.pos.y end
+  key = table.concat(key, ";")
+  if RINGS.by[key] then return RINGS.by[key] end
+  local out = {}
+  for i, en in ipairs(group) do
+    out[i] = {}
+    for _, which in pairs({"min", "max"}) do
+      local r = en[which]
+      if which == "min" or en.max <= MAX_RING then
+        local near = {}
+        for j, o in ipairs(group) do
+          if j ~= i then
+            local d = distance(en.pos, o.pos)
+            if math.abs(d - r) < o.max and d + r > o.min then near[#near + 1] = {o.pos.x, o.pos.y, o.min ^ 2, o.max ^ 2} end
+          end
+        end
+        local k = math.max(48, math.min(180, math.floor(r / 3)))
+        local pts, open, all = {}, {}, true
+        for s = 0, k do
+          local ang = s / k * 2 * math.pi
+          local x, y = en.pos.x + math.cos(ang) * r, en.pos.y + math.sin(ang) * r
+          local covered = false
+          for _, n in ipairs(near) do
+            local d2 = (x - n[1]) ^ 2 + (y - n[2]) ^ 2
+            if d2 > n[3] and d2 < n[4] then covered = true break end
+          end
+          pts[s], open[s] = {x = x, y = y}, not covered
+          all = all and not covered
+        end
+        local segs = all or {}
+        if not all then
+          for s = 0, k - 1 do
+            if open[s] and open[s + 1] then segs[#segs + 1] = {pts[s], pts[s + 1]} end
+          end
+        end
+        out[i][which] = segs
+      end
+    end
+  end
+  if RINGS.n >= 32 then RINGS.n, RINGS.by = 0, {} end
+  RINGS.by[key], RINGS.n = out, RINGS.n + 1
+  return out
+end
+
+local function update_gui(player)
+  if player.gui.left.bmp_remote then player.gui.left.bmp_remote.destroy() end
+  storage.labels[player.index] = nil
+  clear_renders(player.index)
+  local stack = player.cursor_stack
+  if not (stack and stack.valid_for_read and stack.name == "bmp-missile-remote") then return end
+
+  local st = player_state(player.index)
+  local linked = 0
+  for k, pad in pairs(st.pads) do
+    if pad.valid then linked = linked + 1 else st.pads[k] = nil end
+  end
+  local pads = pads_for(player.surface, player.force, st.pads)
+
+  -- One list: the rounds your launchers actually hold or are preparing (missile + its warhead), with counts. The
+  -- choice sticks until changed, even when none are ready right now (it shows 0 ready).
+  local rounds, preparing = {}, 0
+  local function tally(key, item, warhead, ready)
+    rounds[key] = rounds[key] or {item = item, warhead = warhead, ready = 0, prep = 0}
+    if ready then rounds[key].ready = rounds[key].ready + 1 elseif ready == false then rounds[key].prep = rounds[key].prep + 1 end
+  end
+  local entries = {}
+  for _, p in pairs(pads) do
+    local item, warhead = loaded(p)
+    if not p.ready then preparing = preparing + 1 end
+    if item then
+      local key = round_key(item, warhead)
+      tally(key, item, warhead, p.ready ~= nil)
+      if matches(st, item, warhead) then
+        local min, max = round_range(item, warhead, player.force)
+        entries[#entries + 1] = {p = p, pos = p.entity.position, min = min, max = max, item = item, warhead = warhead,
+          a = p.ready and 1 or 0.35}
+      end
+    end
+  end
+  if st.round and st.chosen then tally(st.round, st.chosen.item, st.chosen.warhead) end
+  local keys = {}
+  for k in pairs(rounds) do keys[#keys + 1] = k end
+  table.sort(keys)
+  local items, index = {{"bmp.gui-any-round"}}, 1
+  for _, k in pairs(keys) do
+    local r = rounds[k]
+    local min, max = round_range(r.item, r.warhead, player.force)
+    items[#items + 1] = {"", round_icons(r.item, r.warhead), " ", prototypes.item[r.item].localised_name,
+      r.warhead and not missiles[r.item].builtin and {"", ", ", prototypes.item[r.warhead].localised_name} or "",
+      "  [color=0.7,0.7,0.7]", {"bmp.gui-count", r.ready, r.prep}, ", ", {"bmp.tt-range-value", min, max}, "[/color]"}
+    if k == st.round then index = #items end
+  end
+
+  -- Range rings for every launcher that would fire the choice, in the world and on the map. Launchers with the same
+  -- reach are merged (only the outer edge of their combined coverage), each reach gets its own colour so short-range
+  -- rockets stay visible next to MRBMs, and only a single chosen launcher gets the tinted fill. Ready launchers are
+  -- bright, those in prep faint. One small label per launcher shows its round and status, refreshed every second.
+  local PALETTE = {{1, 0.3, 0.1}, {0.2, 0.8, 1}, {1, 0.85, 0.2}, {0.9, 0.35, 1}, {0.4, 1, 0.4}, {1, 1, 1}}
+  local groups, hues = {}, {}
+  for _, en in pairs(entries) do
+    local g = en.min .. ":" .. en.max
+    if not groups[g] then groups[g], hues[#hues + 1] = {}, g end
+    groups[g][#groups[g] + 1] = en
+  end
+  table.sort(hues, function(a, b) return groups[a][1].max < groups[b][1].max end)
+  local renders, labels = {}, {}
+  local shapes = {} -- each group's visible edges, worked out once for both modes (ring_edges)
+  for h, g in pairs(hues) do shapes[h] = ring_edges(groups[g]) end
+  for _, mode in pairs({"game", "chart"}) do
+    local chart = mode == "chart"
+    local base = {surface = player.surface, players = {player}, render_mode = mode}
+    local function draw(kind, t)
+      for k, v in pairs(base) do t[k] = v end
+      renders[#renders + 1] = kind == "line" and rendering.draw_line(t) or rendering.draw_circle(t)
+    end
+    for h, g in pairs(hues) do
+      local group, hue = groups[g], PALETTE[(h - 1) % #PALETTE + 1]
+      for i, en in pairs(group) do
+        local a = en.a
+        -- An ICBM's reach is the whole map: only its minimum range is drawn.
+        local whole_map = en.max > MAX_RING
+        if st.round and #entries == 1 and not whole_map then
+          draw("circle", {color = {0.25 * a, 0.06 * a, 0.02 * a, 0.12 * a}, radius = en.max, filled = true, target = en.pos})
+          draw("circle", {color = {0.2 * a, 0.18 * a, 0.02 * a, 0.2 * a}, radius = en.min, filled = true, target = en.pos})
+        end
+        local edges = {{en.min, {hue[1] * 0.6 * a, hue[2] * 0.6 * a, hue[3] * 0.6 * a, 0.7 * a}, chart and 2 or 5, "min"}}
+        if not whole_map then
+          table.insert(edges, 1, {en.max, {hue[1] * 0.9 * a, hue[2] * 0.9 * a, hue[3] * 0.9 * a, 0.9 * a}, chart and 3 or 8, "max"})
+        end
+        for _, edge in pairs(edges) do
+          local r, color, width, segs = edge[1], edge[2], edge[3], shapes[h][i][edge[4]]
+          if segs == true then
+            draw("circle", {color = color, radius = r, width = width, target = en.pos})
+          else
+            for _, sg in ipairs(segs) do draw("line", {color = color, width = width, from = sg[1], to = sg[2]}) end
+          end
+        end
+        local label = rendering.draw_text({text = "", target = {entity = en.p.entity, offset = {0, 2}}, surface = player.surface,
+          players = {player}, color = {1, 1, 1, a}, scale = chart and 1.5 or 1.2, alignment = "center",
+          use_rich_text = true, render_mode = mode})
+        renders[#renders + 1] = label
+        labels[#labels + 1] = {obj = label, pad = en.p, item = en.item, warhead = en.warhead}
+      end
+    end
+  end
+  storage.renders[player.index], storage.labels[player.index] = renders, labels
+  update_labels(player.index)
+
+  local frame = player.gui.left.add({type = "frame", name = "bmp_remote", direction = "vertical", caption = {"bmp.gui-title"}})
+  frame.add({type = "drop-down", name = "bmp_round", items = items, selected_index = index,
+    tags = {keys = keys, rounds = rounds}})
+  frame.add({type = "label", caption = linked > 0 and {"bmp.gui-linked", linked} or {"bmp.gui-any-pad"}})
+  if preparing > 0 then frame.add({type = "label", caption = {"bmp.gui-preparing", preparing}}) end
+  frame.add({type = "label", caption = {"bmp.gui-hint"}})
+end
+
+-- Rebuilds the remote's list and rings for everyone holding it: at once, then at most once a second (a burst of
+-- launchers coming ready marks it dirty; pad_tick catches up).
+local function refresh_remote_users()
+  if game.tick - storage.remote_at < 60 then storage.remote_dirty = true return end
+  storage.remote_at, storage.remote_dirty = game.tick, nil
+  for _, player in pairs(game.connected_players) do
+    if player.gui.left.bmp_remote then update_gui(player) end
+  end
+end
+
+-- The panel's round list (update_gui).
+local function on_round_chosen(e)
+  if e.element.name ~= "bmp_round" then return end
+  local st, tags = player_state(e.player_index), e.element.tags
+  st.round = tags.keys[e.element.selected_index - 1]
+  local r = st.round and tags.rounds[st.round]
+  st.chosen = r and {item = r.item, warhead = r.warhead} -- kept so the choice survives its last round firing
+  update_gui(game.get_player(e.player_index))
+end
+
+-- Alt-selecting launchers links them to the remote (none: any launcher).
+local function on_alt_selected(e)
+  if e.item ~= "bmp-missile-remote" then return end
+  local player = game.get_player(e.player_index)
+  local st = player_state(e.player_index)
+  st.pads = {}
+  for _, pad in pairs(e.entities) do st.pads[pad.unit_number] = pad end
+  player.create_local_flying_text({create_at_cursor = true,
+    text = next(st.pads) and {"bmp.gui-linked", table_size(st.pads)} or {"bmp.gui-any-pad"}})
+  update_gui(player)
+end
+
+-- Selecting a spot fires the closest ready launcher at it.
+local function on_selected(e)
+  if e.item ~= "bmp-missile-remote" then return end
+  local a = e.area
+  local player = game.get_player(e.player_index)
+  local target = {x = (a.left_top.x + a.right_bottom.x) / 2, y = (a.left_top.y + a.right_bottom.y) / 2}
+  if not player.force.is_chunk_charted(e.surface, {math.floor(target.x / 32), math.floor(target.y / 32)}) then
+    return player.print({"bmp.target-uncharted"})
+  end
+  local st = player_state(e.player_index)
+  for k, pad in pairs(st.pads) do -- (a linked launcher mined or stowed since: not a link that blocks the others)
+    if not pad.valid then st.pads[k] = nil end
+  end
+  local outcome, err = strike(e.surface, player.force, target, st)
+  if not outcome then player.print(err) end
+  refresh_remote_users()
+end
+
+-- A player leaving takes their rings and labels along.
+local function on_left(e)
+  storage.labels[e.player_index] = nil
+  clear_renders(e.player_index)
+end
+
+-- Once a second: the labels of anyone holding the remote. (Launcher overlays: pad_tick.)
+local function update_all_labels()
+  for index in pairs(storage.labels) do update_labels(index) end
+end
+
+return {
+  strike = strike, update_gui = update_gui, refresh_remote_users = refresh_remote_users,
+  on_round_chosen = on_round_chosen, on_alt_selected = on_alt_selected, on_selected = on_selected, on_left = on_left,
+  update_all_labels = update_all_labels,
+}
