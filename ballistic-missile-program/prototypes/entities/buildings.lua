@@ -72,6 +72,11 @@ aesa.minable.result = "bmp-early-warning-aesa"
 aesa.energy_usage, aesa.max_health = "5MW", 800
 aesa.working_sound.sound = takes("aesa-hum", 2, true)
 
+local function reach(tiles)
+  return {sprite = {filename = "__ballistic-missile-program__/graphics/radius-visualisation.png", size = 256},
+    distance = tiles}
+end
+
 data:extend({
   {type = "recipe-category", name = "bmp-workshop"},
   {type = "recipe-category", name = "bmp-telemetry"},
@@ -83,12 +88,13 @@ data:extend({
   pad, heavy, icbm, ew, aesa,
   -- (the station's art is 4 tiles wide with the dish standing over its north edge: a 4x3 footprint, and the dish
   -- selectable too; the sensor's slab sat half a tile north of its footprint: moved down onto it, dome selectable)
+  -- Placing or pointing at one shows its reach (scripts/constants.lua STATION_RANGE, SENSOR_RADIUS).
   container("bmp-ground-station", 4, plain("bmp-ground-station"), {
-    surface_conditions = ground_only(),
+    surface_conditions = ground_only(), radius_visualisation_specification = reach(50),
     collision_box = {{-1.8, -1.3}, {1.8, 1.3}}, selection_box = {{-2, -2.4}, {2, 1.5}},
   }),
   container("bmp-test-sensor", 3, nudge(plain("bmp-test-sensor"), 0.15), {
-    surface_conditions = ground_only(),
+    surface_conditions = ground_only(), radius_visualisation_specification = reach(40),
     selection_box = {{-1.5, -2}, {1.5, 1.5}},
     max_health = 1000,
     resistances = {{type = "explosion", percent = 95}, {type = "physical", percent = 80}, {type = "fire", percent = 95}},
@@ -113,7 +119,7 @@ lab.graphics_set = {animation = table.deepcopy(data.raw.lab.lab.on_animation)}
 lab.fluid_boxes, lab.fluid_boxes_off_when_no_fluid_recipe = nil, nil
 data:extend({lab})
 
--- The workshop split's three buildings in their own art (2026-11-27): each one looping working animation (it stands
+-- The three workshop buildings in their own art: each one looping working animation (it stands
 -- still while idle) over a solid shadow, its lamps a lights layer while it works. Telemetry lab 4x4, reverse-engineering
 -- workshop and warhead plant 5x5; the plant takes steam at one pipe, on its west edge beside the kettle ({-2, -1}).
 -- (Until sprites.py has packed their frames they keep the placeholder looks above.)
@@ -137,6 +143,10 @@ end
 new_look("bmp-telemetry-lab", 4)
 local teardown = new_look("bmp-teardown-workshop", 5)
 teardown.fluid_boxes, teardown.fluid_boxes_off_when_no_fluid_recipe = nil, nil
+-- The workshops and the lab stand on the ground only. The lab and the teardown workshop turn out data packs, so
+-- they take no quality (or productivity) effect: modules or beacons there would multiply science.
+for _, m in pairs({lab, teardown, data.raw["assembling-machine"]["bmp-re-workshop"]}) do m.surface_conditions = ground_only() end
+lab.allowed_effects, teardown.allowed_effects = {"consumption", "speed", "pollution"}, {"consumption", "speed", "pollution"}
 local plant = new_look("bmp-warhead-plant", 5)
 plant.surface_conditions = ground_only()
 plant.fluid_boxes = {{

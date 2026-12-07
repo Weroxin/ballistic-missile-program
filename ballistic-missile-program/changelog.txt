@@ -1,4 +1,37 @@
 ---------------------------------------------------------------------------------------------------
+Version: 3.4.0
+Date: 2026-12-07
+  Balancing:
+    - Barrage rockets hit lighter: 800 damage in their severe blast ring instead of 4000 (thermobaric rockets 1000). A rocket still destroys a spawner it lands on, but a salvo no longer outclasses artillery and 500 kg missile warheads.
+    - Thermobaric barrage rockets cost a little more than standard ones (6 explosives instead of 3).
+    - Quake rocket: costs about a third of what it did (40 explosives, 20 steel, 10 rocket fuel, 2 low density structures, 4 advanced circuits), reaches 260 tiles instead of 200, scatters less (CEP 10% of range instead of 15%) and reloads in 2 minutes instead of 3.
+    - Incendiary bomblets burn over 6 tiles for 300 fire damage and set people, vehicles and biters within 9 tiles alight, with more burning ground: fire gets past the armour that soaks up fragments on the biggest biters.
+    - Studying a part (engine assembly, guidance unit, airframe section, warhead casing) gives 2 data packs instead of 10, and an MRBM engine 8 instead of 40, so data packs can't be printed in an assembler line. Tearing down a derelict missile now gives data packs directly (an SRBM 4 propulsion, 4 airframe, 2 guidance, 2 warhead), so the road to Reverse engineering is about as long as before.
+    - The telemetry lab and the reverse-engineering workshop take no quality or productivity effect from modules or beacons.
+    - Flak and point-defense turrets fire rounds out of their magazines per engagement (flak 3 shells, point defense 5 bullets) instead of whole magazines, and no longer fire at biters or other ground targets.
+    - Counter-rocket interceptors are made two at a time from cheaper ingredients, so shooting barrage rockets down pays.
+    - Interceptor batteries start tracking a threat at 3 times the radius they defend instead of 2: rounds coming down near the edge facing the attacker (and many MRBMs) were too late to catch.
+    - Maneuvering reentry vehicles also protect a MIRV bus, and exo-atmospheric batteries are as good against MRBMs as against ICBMs (50%), so an ICBM is no easier to stop than an MRBM.
+    - Fewer engine failures on the pad end in an explosion (about one in eight instead of three in ten; most now fail to ignite), and fueling leaks are rarer (15% of the propulsion failure chance instead of 25%).
+  Features:
+    - Counter-battery fire: the targeting remote can fire at an enemy launcher your early warning has marked (launch site or heavy missile launcher) while the mark lasts, even where your map is uncharted.
+    - The targeting remote draws each rocket truck's reach as the cone its rack fires through, not a full ring.
+    - Holding an early-warning radar, ground station, test sensor or launch pad shows what the ones you have built cover, on the ground and on the map; placing or pointing at a ground station or test sensor shows its reach.
+    - A missile that corrodes through and leaks on its pad leaves the pad waiting until you open it, with an alert and a sound, instead of quietly loading, fueling and losing the next one.
+    - New tip: Targeting remote.
+  Ease of use:
+    - Launchers say why they are waiting (no warhead, warhead too heavy, held after a leak, missile ready, deploying) in their own status line instead of "Disabled by script".
+    - Missile tooltips show what a pad explosion wrecks; pad descriptions explain the blast danger, the 10-minute fuel limit and its launch penalty, and that inserters fill the warhead slot from a chest or warhead plant, not a belt.
+    - The Quake rocket truck's description gives its 7.5° firing arc.
+    - The signal scanner says when it hears nothing and listens further out.
+    - Tips and tricks: the overview's steps match the research (tear derelicts down before Reverse engineering lets you fire them); the launch and telemetry scenes keep the ground station clear of a pad explosion; the fueling scene shows a missile left fueled too long leaking.
+  Bugfixes:
+    - Mining a deployed rocket truck by hand takes as long as stowing it (it took 1 second, a way round the stow time).
+    - Telemetry ground stations and test sensors keep the inventory limit you set (it was reset every 5 seconds).
+    - A warhead inserter's filter with no quality, or a quality with no comparison, takes better-quality warheads too.
+    - The missile and reverse-engineering workshops, the telemetry lab and the flak and point-defense turrets can't be built on space platforms; the signal scanner can be built only on Nauvis, where the derelicts are.
+
+---------------------------------------------------------------------------------------------------
 Version: 3.3.0
 Date: 2026-12-06
   Changes:

@@ -1,15 +1,14 @@
 -- The signal scanner and what it finds, the derelict munitions bunkers and missile silos; missile wrecks and debris.
 local common = require("prototypes.entities.common")
-local buildings = require("prototypes.entities.buildings")
 local turrets_and_batteries = require("prototypes.entities.turrets_and_batteries")
 local takes, own_icon = common.takes, common.own_icon
-local ground_only = buildings.ground_only
 local tint_all = turrets_and_batteries.tint_all
 
 -- Signal scanner: a radar tuned to the faint beacons of derelict bunkers. Each finished sector scan (~6 min),
 -- control.lua points it at the nearest one it hasn't found yet; it also charts a little around itself like a radar.
 local scanner = table.deepcopy(data.raw.radar.radar)
-scanner.surface_conditions = ground_only()
+-- Derelicts lie only on Nauvis: the scanner stands only in Nauvis's air (1000 hPa; no other planet has it).
+scanner.surface_conditions = {{property = "pressure", min = 1000, max = 1000}}
 scanner.name, scanner.icon, scanner.icons = "bmp-signal-scanner", nil, data.raw.item["bmp-signal-scanner"].icons
 scanner.minable = {mining_time = 0.5, result = "bmp-signal-scanner"}
 scanner.fast_replaceable_group, scanner.next_upgrade = nil, nil

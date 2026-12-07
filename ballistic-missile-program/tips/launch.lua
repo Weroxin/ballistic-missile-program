@@ -4,7 +4,9 @@ local s = c.setup({0, -2}, 1.4)
 local pad = s.create_entity{name = "bmp-launch-pad", position = {0, 0}, force = "player", raise_built = true}
 pad.destructible = false
 c.power(s, 2.5, 2.5)
-s.create_entity{name = "bmp-ground-station", position = {-6, 0}, force = "player", raise_built = true}
+-- (its ground station out of the picture, beyond the ~23 tiles a missile blowing up on the pad would wreck)
+s.create_entity{name = "bmp-ground-station", position = {-26, 0}, force = "player", raise_built = true}
+c.power(s, -26.5, 2.5)
 
 tip_story_init({{
   {name = "start", init = function() c.load(pad, "bmp-vanguard-srbm", "bmp-warhead-he-500") end,

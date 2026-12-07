@@ -23,14 +23,29 @@ local function detects(force, surface, pos)
   return false
 end
 
-local function mark_site(force, surface, pos, icon, label, ttl)
+-- site: the mark is on a launcher (seen firing or standing up), which the targeting remote may fire at for as long
+-- as the mark lasts, charted or not (site_near: counter-battery fire over the horizon).
+local function mark_site(force, surface, pos, icon, label, ttl, site)
   local tag = force.add_chart_tag(surface, {position = pos, icon = icon, text = label})
-  if tag then
-    storage.tags[#storage.tags + 1] = {tag = tag, expires = game.tick + ttl}
-  else -- early warning can see the launch without charting the terrain
+  if not tag then -- early warning can see the launch without charting the terrain
     rendering.draw_sprite({sprite = "item/" .. icon.name, surface = surface, target = pos,
       forces = {force}, render_mode = "chart", sprite_width = 8, sprite_height = 8, time_to_live = ttl})
   end
+  if tag or site then
+    storage.tags[#storage.tags + 1] = {tag = tag, expires = game.tick + ttl,
+      site = site and {force = force.index, si = surface.index, x = pos.x, y = pos.y} or nil}
+  end
+end
+
+-- Is pos within SITE_REACH tiles of a launcher this force's early warning has marked, its mark still up?
+local SITE_REACH = 40
+local function site_near(force, surface, pos)
+  for _, t in pairs(storage.tags) do
+    local s = t.site
+    if s and s.force == force.index and s.si == surface.index and game.tick < t.expires
+      and (s.x - pos.x) ^ 2 + (s.y - pos.y) ^ 2 <= SITE_REACH ^ 2 then return true end
+  end
+  return false
 end
 local function warn(force, pad, impact, projectile, seconds, item)
   if not settings.global["bmp-launch-alerts"].value then return end
@@ -44,7 +59,7 @@ local function warn(force, pad, impact, projectile, seconds, item)
       if sees_launch then
         local msg = {"bmp.alert-launch", gps(pad.position, surface)}
         other.print(msg)
-        mark_site(other, surface, pad.position, icon, "Launch site", 3 * 60 * 60)
+        mark_site(other, surface, pad.position, icon, "Launch site", 3 * 60 * 60, true)
         for _, player in pairs(other.connected_players) do player.add_custom_alert(pad, icon, msg, true) end
       end
       if sees_impact then
@@ -81,7 +96,7 @@ local function warn_erected(launcher)
       and not other.get_cease_fire(launcher.force) and detects(other, surface, launcher.position) then
       local msg = {"bmp.alert-erected", gps(launcher.position, surface)}
       other.print(msg)
-      mark_site(other, surface, launcher.position, icon, "Heavy missile launcher", 5 * 60 * 60)
+      mark_site(other, surface, launcher.position, icon, "Heavy missile launcher", 5 * 60 * 60, true)
       for _, player in pairs(other.connected_players) do player.add_custom_alert(launcher, icon, msg, true) end
     end
   end
@@ -92,7 +107,7 @@ local function expire_tags(e)
   for i = #storage.tags, 1, -1 do
     local t = storage.tags[i]
     if e.tick >= t.expires then
-      if t.tag.valid then t.tag.destroy() end
+      if t.tag and t.tag.valid then t.tag.destroy() end
       table.remove(storage.tags, i)
     end
   end
@@ -131,7 +146,7 @@ local function spot(pos) return string.format("%d,%d", pos.x, pos.y) end
 
 local function scan(radar)
   local force, surface, here = radar.force, radar.surface, radar.position
-  if surface.name ~= "nauvis" then return end
+  if surface.name ~= "nauvis" then return force.print({"bmp.scanner-off-nauvis", gps(here, surface)}) end
   storage.found[force.index] = storage.found[force.index] or {}
   local found, best = storage.found[force.index], nil
   for i = #storage.derelicts, 1, -1 do
@@ -147,6 +162,7 @@ local function scan(radar)
   if not best then
     local a, r = math.random() * 2 * math.pi, 300 + math.random() * (SCAN_RANGE - 300)
     surface.request_to_generate_chunks({here.x + math.cos(a) * r, here.y + math.sin(a) * r}, 3)
+    force.print({"bmp.scanner-nothing", gps(here, surface), SCAN_RANGE})
     return
   end
   -- The beacon is faint: mark a 30-tile search circle somewhere around the derelict, uncharted, and let them look.
@@ -194,6 +210,7 @@ local function on_sector_scanned(e)
 end
 
 return {
-  detects = detects, warn = warn, warn_erected = warn_erected, expire_tags = expire_tags, DERELICTS = DERELICTS,
+  detects = detects, mark_site = mark_site, site_near = site_near, warn = warn, warn_erected = warn_erected,
+  expire_tags = expire_tags, DERELICTS = DERELICTS,
   maybe_derelict = maybe_derelict, clear_marks = clear_marks, on_sector_scanned = on_sector_scanned,
 }

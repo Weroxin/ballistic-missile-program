@@ -21,6 +21,7 @@ require("__recycler__/recycling") -- (defines generate_recycling_recipe_icons_fr
 local function chance(name, probability, amount)
   return {type = "item", name = name, amount = amount or 1, independent_probability = probability}
 end
+local function pack(subsystem, amount) return {type = "item", name = "bmp-" .. subsystem .. "-data", amount = amount} end
 
 data:extend({
   recipe("bmp-launch-pad", {["steel-plate"] = 40, ["stone-brick"] = 50, ["electronic-circuit"] = 20, ["pipe"] = 10}, nil, {energy_required = 10}),
@@ -38,8 +39,8 @@ data:extend({
   -- A salvo of 40 is 200 explosives, 160 steel, 160 solid fuel and 40 circuits: ammo logistics are the limit.
   recipe("bmp-barrage-rocket", {["explosives"] = 5, ["steel-plate"] = 4, ["solid-fuel"] = 4, ["electronic-circuit"] = 1}, {{type = "item",
     name = "bmp-barrage-rocket", amount = 1}}, {category = "advanced-crafting", energy_required = 8}),
-  -- The fuel-air charge costs rocket fuel on top of a normal barrage rocket.
-  recipe("bmp-thermobaric-rocket", {["explosives"] = 3, ["steel-plate"] = 4, ["solid-fuel"] = 4, ["rocket-fuel"] = 1,
+  -- The fuel-air charge costs rocket fuel and a bigger burster charge on top of a normal barrage rocket.
+  recipe("bmp-thermobaric-rocket", {["explosives"] = 6, ["steel-plate"] = 4, ["solid-fuel"] = 4, ["rocket-fuel"] = 1,
     ["electronic-circuit"] = 1}, nil, {category = "advanced-crafting", energy_required = 10}),
   recipe("bmp-missile-truck", {["car"] = 1, ["steel-plate"] = 80, ["engine-unit"] = 20, ["pipe"] = 40,
     ["electronic-circuit"] = 30}, nil, {energy_required = 30}),
@@ -49,11 +50,11 @@ data:extend({
     nil, {category = "advanced-crafting", energy_required = 15}),
   recipe("bmp-siege-rocket", {["explosives"] = 30, ["steel-plate"] = 20, ["rocket-fuel"] = 4, ["advanced-circuit"] = 2},
     nil, {category = "advanced-crafting", energy_required = 25}),
-  -- The Quake is a strategic weapon: one rocket costs about as much as a whole heavy salvo.
+  -- The Quake rocket: no missile parts, about half what a Vanguard SRBM and its 500 kg warhead cost.
   recipe("bmp-quake-truck", {["car"] = 1, ["steel-plate"] = 100, ["engine-unit"] = 30, ["low-density-structure"] = 20,
     ["advanced-circuit"] = 30}, nil, {energy_required = 40}),
-  recipe("bmp-quake-rocket", {["explosives"] = 80, ["steel-plate"] = 40, ["rocket-fuel"] = 20, ["low-density-structure"] = 10,
-    ["advanced-circuit"] = 10}, nil, {category = "advanced-crafting", energy_required = 60}),
+  recipe("bmp-quake-rocket", {["explosives"] = 40, ["steel-plate"] = 20, ["rocket-fuel"] = 10, ["low-density-structure"] = 2,
+    ["advanced-circuit"] = 4}, nil, {category = "advanced-crafting", energy_required = 40}),
 
   -- Blast walls: precast concrete with steel in it, a lot heavier than a stone wall.
   recipe("bmp-blast-wall", {["concrete"] = 10, ["steel-plate"] = 4}, nil, {energy_required = 2}),
@@ -68,11 +69,12 @@ data:extend({
     nil, {energy_required = 20}),
   recipe("bmp-interceptor-missile", {["explosives"] = 2, ["steel-plate"] = 5, ["advanced-circuit"] = 5, ["solid-fuel"] = 5},
     nil, {category = "advanced-crafting", energy_required = 15}),
-  -- A counter-rocket interceptor costs about what a barrage rocket does; the upper tiers cost far more.
+  -- Counter-rocket interceptors come two to a craft, each about a third of a barrage rocket, so shooting down rockets
+  -- pays even at the untrained 50% kill chance; the upper tiers cost far more.
   recipe("bmp-counter-rocket-battery", {["radar"] = 2, ["steel-plate"] = 40, ["advanced-circuit"] = 30, ["concrete"] = 40},
     nil, {energy_required = 20}),
-  recipe("bmp-counter-rocket-interceptor", {["explosives"] = 2, ["steel-plate"] = 3, ["advanced-circuit"] = 2, ["solid-fuel"] = 3},
-    nil, {category = "advanced-crafting", energy_required = 6}),
+  recipe("bmp-counter-rocket-interceptor", {["explosives"] = 2, ["steel-plate"] = 2, ["advanced-circuit"] = 1, ["solid-fuel"] = 2},
+    {{type = "item", name = "bmp-counter-rocket-interceptor", amount = 2}}, {category = "advanced-crafting", energy_required = 8}),
   recipe("bmp-sling-battery", {["radar"] = 2, ["steel-plate"] = 60, ["processing-unit"] = 10, ["concrete"] = 60},
     nil, {energy_required = 30}),
   recipe("bmp-sling-interceptor", {["explosives"] = 2, ["steel-plate"] = 5, ["processing-unit"] = 2, ["rocket-fuel"] = 2,
@@ -90,14 +92,18 @@ data:extend({
     ingredients = {fluid("sulfuric-acid", 50), fluid("water", 50)},
     results = {fluid("bmp-oxidizer", 50)}, subgroup = "fluid-recipes", order = "z-bmp-b"},
 
+  -- A derelict carries what its makers knew (data packs straight from the teardown); a part you build yourself teaches
+  -- little more than flying it does (the studies below), so data packs can't be printed in an assembler line.
   recipe("bmp-teardown-imported-srbm", {["bmp-imported-srbm"] = 1}, {
     chance("bmp-engine-assembly", 0.8), chance("bmp-guidance-unit", 0.5), chance("bmp-airframe-section", 0.9),
     chance("bmp-warhead-casing", 0.7), {type = "item", name = "steel-plate", amount = 10},
+    pack("propulsion", 4), pack("airframe", 4), pack("guidance", 2), pack("warhead", 2),
   }, {category = "bmp-teardown", energy_required = 30, auto_recycle = false, subgroup = "bmp-teardown", order = "a",
     icons = data.raw.item["bmp-imported-srbm"].icons}),
   recipe("bmp-teardown-aged-imported-srbm", {["bmp-aged-imported-srbm"] = 1}, {
     chance("bmp-engine-assembly", 0.6), chance("bmp-guidance-unit", 0.3), chance("bmp-airframe-section", 0.8),
     chance("bmp-warhead-casing", 0.5), {type = "item", name = "steel-plate", amount = 8},
+    pack("propulsion", 3), pack("airframe", 3), pack("guidance", 1), pack("warhead", 1),
   }, {category = "bmp-teardown", energy_required = 30, auto_recycle = false, subgroup = "bmp-teardown", order = "b",
     icons = data.raw.item["bmp-aged-imported-srbm"].icons}),
   recipe("bmp-teardown-wreckage", {["bmp-missile-wreckage"] = 1}, {
@@ -111,14 +117,16 @@ data:extend({
   recipe("bmp-teardown-derelict-mrbm", {["bmp-derelict-mrbm"] = 1}, {
     chance("bmp-mrbm-engine", 0.8), chance("bmp-guidance-unit", 0.5, 2), chance("bmp-airframe-section", 0.9, 3),
     chance("bmp-warhead-casing", 0.7), {type = "item", name = "steel-plate", amount = 30},
+    pack("propulsion", 16), pack("airframe", 6), pack("guidance", 6), pack("warhead", 2),
   }, {category = "bmp-teardown", energy_required = 60, auto_recycle = false, subgroup = "bmp-teardown", order = "a2",
     icons = data.raw.item["bmp-derelict-mrbm"].icons}),
   recipe("bmp-teardown-corroded-mrbm", {["bmp-corroded-mrbm"] = 1}, {
     chance("bmp-mrbm-engine", 0.6), chance("bmp-guidance-unit", 0.3, 2), chance("bmp-airframe-section", 0.8, 3),
     chance("bmp-warhead-casing", 0.5), {type = "item", name = "steel-plate", amount = 25},
+    pack("propulsion", 12), pack("airframe", 4), pack("guidance", 4), pack("warhead", 1),
   }, {category = "bmp-teardown", energy_required = 60, auto_recycle = false, subgroup = "bmp-teardown", order = "b2",
     icons = data.raw.item["bmp-corroded-mrbm"].icons}),
-  recipe("bmp-study-mrbm-engine", {["bmp-mrbm-engine"] = 1}, {{type = "item", name = "bmp-propulsion-data", amount = 40}},
+  recipe("bmp-study-mrbm-engine", {["bmp-mrbm-engine"] = 1}, {pack("propulsion", 8)},
     {category = "bmp-teardown", energy_required = 40, auto_recycle = false, subgroup = "bmp-teardown", order = "d-mrbm",
       icons = data.raw.item["bmp-mrbm-engine"].icons}),
   recipe("bmp-mrbm-engine", {["bmp-engine-assembly"] = 2, ["steel-plate"] = 30, ["pipe"] = 20, ["advanced-circuit"] = 10,
@@ -181,7 +189,7 @@ for _, s in pairs({"propulsion", "airframe", "guidance", "warhead"}) do
 end
 
 for part, s in pairs(studies) do
-  data:extend({recipe("bmp-study-" .. s, {[part] = 1}, {{type = "item", name = "bmp-" .. s .. "-data", amount = 10}},
+  data:extend({recipe("bmp-study-" .. s, {[part] = 1}, {pack(s, 2)},
     {category = "bmp-teardown", energy_required = 20, auto_recycle = false, subgroup = "bmp-teardown", order = "d-" .. s,
       icons = data.raw.item[part].icons})})
 end

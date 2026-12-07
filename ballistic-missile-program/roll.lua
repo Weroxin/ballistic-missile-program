@@ -14,9 +14,9 @@ function M.held_penalty(minutes)
   return math.min(0.5, math.max(0, minutes - 10) * 0.02)
 end
 
--- Chance that fueling itself springs a leak: a quarter of the propulsion failure chance.
+-- Chance that fueling itself springs a leak: 15% of the propulsion failure chance.
 function M.prep_leak(base, level, quality, launches)
-  return M.failure_chance(base, level, quality, launches) * 0.25
+  return M.failure_chance(base, level, quality, launches) * 0.15
 end
 
 -- Range with a warhead of `mass` kg on a missile designed for `payload` kg: lighter goes further, heavier less
@@ -51,8 +51,9 @@ function M.roll(missile, levels, quality, launches, rand)
     if rand() < M.failure_chance(missile.base[s], levels[s] or 0, quality, launches) then
       local r = rand()
       if s == "propulsion" then
-        -- cumulative shares: fizzle, then pad explosion, rest early cutoff (rockets rarely blow up in the tube)
-        local split = missile.propulsion_split or {0.4, 0.7}
+        -- cumulative shares: fizzle, then pad explosion, rest early cutoff (rockets rarely blow up in the tube; a
+        -- missile's engine failure is a pad explosion one time in eight)
+        local split = missile.propulsion_split or {0.55, 0.675}
         return r < split[1] and "fizzle" or r < split[2] and "pad-explosion" or "cutoff", s
       elseif s == "airframe" then
         -- Two-stage missiles: 40% of airframe failures are a failed stage separation.

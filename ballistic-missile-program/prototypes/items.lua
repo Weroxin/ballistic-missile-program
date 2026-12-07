@@ -219,6 +219,10 @@ local function missile_fields(m, range, warhead_line)
     field("speed", {"bmp.tt-speed-value", string.format("%.1f", (arc + (m.salvo and 0 or 150)) / 60)}, 34),
   }
   if m.salvo then f[#f + 1] = field("salvo", {"bmp.tt-salvo-value", tostring(m.salvo), tostring(m.salvo_seconds)}, 5) end
+  if not m.salvo then -- (an engine failing on the launcher: missiles.lua pad_mass, as a blast)
+    local b = blast(m.pad_mass)
+    f[#f + 1] = field("pad-blast", {"bmp.tt-pad-blast-value", n(b.severe), n(b.heavy)}, 35)
+  end
   return f
 end
 for name, m in pairs(missiles) do

@@ -67,7 +67,7 @@ local function trail(F, nx, ny, tick, vs)
 end
 
 -- Each tick: puffs nobody saw being made, now that a view has come to where they hang, are made as old as they are,
--- where they were born (a puff drifts only a few tiles in its life: measured, 2026-11-21); records whose last puff
+-- where they were born (a puff drifts only a few tiles in its life); records whose last puff
 -- would be gone are dropped.
 local function backfill(tick, vs)
   local trails = storage.trails

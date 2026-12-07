@@ -71,7 +71,9 @@ for name, t in pairs(require("trucks")) do
   local launcher = machine("assembling-machine-1", "bmp-launch-pad", t.launcher)
   launcher.surface_conditions = ground_only()
   launcher.name, launcher.icons = t.launcher, truck.icons
-  launcher.minable = {mining_time = 1, result = name}
+  -- Picking a deployed truck up by hand takes as long as stowing it (hand mining speed 0.5), so mining it is no
+  -- faster way out of a firing position.
+  launcher.minable = {mining_time = t.deploy / 2, result = name}
   launcher.graphics_set = {animation = {layers = frame}}
   launcher.energy_source, launcher.energy_usage = {type = "void"}, "50kW"
   launcher.crafting_speed, launcher.module_slots, launcher.allowed_effects = 1, 0, {}

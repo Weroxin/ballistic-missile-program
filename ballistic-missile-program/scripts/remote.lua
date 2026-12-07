@@ -2,14 +2,16 @@
 -- selections that link launchers or fire.
 local constants = require("scripts.constants")
 local geometry = require("scripts.geometry")
+local early_warning = require("scripts.early_warning")
 local registry = require("scripts.registry")
 local launching = require("scripts.launch")
 local round_key, truck_def, round_range = constants.round_key, constants.truck_def, constants.round_range
 local round_icons, MAX_RING, loaded = constants.round_icons, constants.MAX_RING, constants.loaded
-local missiles = constants.missiles
+local missiles, STATION_RANGE, SENSOR_RADIUS = constants.missiles, constants.STATION_RANGE, constants.SENSOR_RADIUS
 local bearing, distance = geometry.bearing, geometry.distance
 local status_of = registry.status_of
 local launch = launching.launch
+local site_near = early_warning.site_near
 
 local function player_state(index)
   storage.players[index] = storage.players[index] or {pads = {}}
@@ -61,6 +63,13 @@ local function find_pad(surface, force, target, opts)
   if arc then return nil, {"bmp.out-of-arc", arc} end
   if nearest then return nil, {"bmp.out-of-range", math.floor(nearest.d), nearest.min, math.floor(nearest.max)} end
   return nil, {"bmp.no-pad"}
+end
+
+-- The remote fires at charted ground, or at a launcher its force's early warning has marked, charted or not
+-- (counter-battery fire over the horizon: early_warning.site_near).
+local function can_target(surface, force, target)
+  return force.is_chunk_charted(surface, {math.floor(target.x / 32), math.floor(target.y / 32)})
+    or site_near(force, surface, target)
 end
 
 -- Returns the outcome, or nil plus a locale error.
@@ -138,11 +147,49 @@ local function ring_edges(group)
   return out
 end
 
+-- A rocket truck fires only within its rack's arc either side of its heading (trucks.lua rack.arc), so its reach is
+-- drawn as that cone, not a ring: the arc at radius r, and with `sides` the cone's two straight edges.
+local function cone(en, r, sides)
+  local h, arc, segs = (en.p.heading or 0.25) * 2 * math.pi, math.rad(en.arc), {}
+  local function at(a, d) return {x = en.pos.x + math.sin(a) * d, y = en.pos.y - math.cos(a) * d} end
+  local k = math.max(2, math.ceil(en.arc / 4))
+  for s = 1, k do segs[s] = {at(h - arc + 2 * arc * (s - 1) / k, r), at(h - arc + 2 * arc * s / k, r)} end
+  if sides then
+    for _, a in ipairs({h - arc, h + arc}) do segs[#segs + 1] = {at(a, en.min), at(a, en.max)} end
+  end
+  return segs
+end
+
+-- Holding a radar, a ground station, a test sensor or a launcher shows what the force's early-warning radars hear
+-- (600 / 1500 tiles), its ground stations record (launchers within 50 tiles) and its test sensors (impacts within 40),
+-- on the ground and on the map. (One being placed shows its own: radius_visualisation_specification.)
+local COVERAGE = {["bmp-early-warning-radar"] = true, ["bmp-early-warning-aesa"] = true, ["bmp-ground-station"] = true,
+  ["bmp-test-sensor"] = true, ["bmp-launch-pad"] = true, ["bmp-heavy-launch-pad"] = true, ["bmp-icbm-silo"] = true}
+local function draw_coverage(player)
+  local renders, si, force = {}, player.surface_index, player.force
+  local function ring(e, r, color)
+    for _, mode in pairs({"game", "chart"}) do
+      renders[#renders + 1] = rendering.draw_circle({color = color, radius = r, width = mode == "chart" and 48 or 6,
+        target = e, surface = e.surface, players = {player}, render_mode = mode})
+    end
+  end
+  for _, r in pairs(storage.ew) do
+    if r.entity.valid and r.si == si and r.entity.force == force then ring(r.entity, r.range, {0.5, 0.15, 0.12, 0.5}) end
+  end
+  for _, e in pairs(storage.filtered) do
+    if e.valid and e.surface_index == si and e.force == force then
+      ring(e, e.name == "bmp-ground-station" and STATION_RANGE or SENSOR_RADIUS, {0.17, 0.3, 0.42, 0.5})
+    end
+  end
+  storage.renders[player.index] = renders
+end
+
 local function update_gui(player)
   if player.gui.left.bmp_remote then player.gui.left.bmp_remote.destroy() end
   storage.labels[player.index] = nil
   clear_renders(player.index)
   local stack = player.cursor_stack
+  if stack and stack.valid_for_read and COVERAGE[stack.name] then return draw_coverage(player) end
   if not (stack and stack.valid_for_read and stack.name == "bmp-missile-remote") then return end
 
   local st = player_state(player.index)
@@ -168,8 +215,10 @@ local function update_gui(player)
       tally(key, item, warhead, p.ready ~= nil)
       if matches(st, item, warhead) then
         local min, max = round_range(item, warhead, player.force)
+        local def = truck_def(p.entity.name)
+        local arc = def and def.rack and def.rack.arc < 180 and def.rack.arc or nil
         entries[#entries + 1] = {p = p, pos = p.entity.position, min = min, max = max, item = item, warhead = warhead,
-          a = p.ready and 1 or 0.35}
+          a = p.ready and 1 or 0.35, arc = arc}
       end
     end
   end
@@ -193,8 +242,8 @@ local function update_gui(player)
   -- bright, those in prep faint. One small label per launcher shows its round and status, refreshed every second.
   local PALETTE = {{1, 0.3, 0.1}, {0.2, 0.8, 1}, {1, 0.85, 0.2}, {0.9, 0.35, 1}, {0.4, 1, 0.4}, {1, 1, 1}}
   local groups, hues = {}, {}
-  for _, en in pairs(entries) do
-    local g = en.min .. ":" .. en.max
+  for _, en in pairs(entries) do -- (a truck's cone is its own group: it covers no ring)
+    local g = en.min .. ":" .. en.max .. (en.arc and ":" .. en.p.entity.unit_number or "")
     if not groups[g] then groups[g], hues[#hues + 1] = {}, g end
     groups[g][#groups[g] + 1] = en
   end
@@ -215,7 +264,7 @@ local function update_gui(player)
         local a = en.a
         -- An ICBM's reach is the whole map: only its minimum range is drawn.
         local whole_map = en.max > MAX_RING
-        if st.round and #entries == 1 and not whole_map then
+        if st.round and #entries == 1 and not whole_map and not en.arc then
           draw("circle", {color = {0.25 * a, 0.06 * a, 0.02 * a, 0.12 * a}, radius = en.max, filled = true, target = en.pos})
           draw("circle", {color = {0.2 * a, 0.18 * a, 0.02 * a, 0.2 * a}, radius = en.min, filled = true, target = en.pos})
         end
@@ -225,6 +274,7 @@ local function update_gui(player)
         end
         for _, edge in pairs(edges) do
           local r, color, width, segs = edge[1], edge[2], edge[3], shapes[h][i][edge[4]]
+          if en.arc then segs = cone(en, r, edge[4] == "max") end
           if segs == true then
             draw("circle", {color = color, radius = r, width = width, target = en.pos})
           else
@@ -288,9 +338,7 @@ local function on_selected(e)
   local a = e.area
   local player = game.get_player(e.player_index)
   local target = {x = (a.left_top.x + a.right_bottom.x) / 2, y = (a.left_top.y + a.right_bottom.y) / 2}
-  if not player.force.is_chunk_charted(e.surface, {math.floor(target.x / 32), math.floor(target.y / 32)}) then
-    return player.print({"bmp.target-uncharted"})
-  end
+  if not can_target(e.surface, player.force, target) then return player.print({"bmp.target-uncharted"}) end
   local st = player_state(e.player_index)
   for k, pad in pairs(st.pads) do -- (a linked launcher mined or stowed since: not a link that blocks the others)
     if not pad.valid then st.pads[k] = nil end
@@ -312,7 +360,7 @@ local function update_all_labels()
 end
 
 return {
-  strike = strike, update_gui = update_gui, refresh_remote_users = refresh_remote_users,
+  strike = strike, can_target = can_target, update_gui = update_gui, refresh_remote_users = refresh_remote_users,
   on_round_chosen = on_round_chosen, on_alt_selected = on_alt_selected, on_selected = on_selected, on_left = on_left,
   update_all_labels = update_all_labels,
 }

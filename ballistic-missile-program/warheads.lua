@@ -2,14 +2,15 @@
 -- lift (missiles.lua payload / max_warhead), and range scales with mass (roll.range_factor). tech = what unlocks it.
 -- Progression: inert kinetic (ballast, no fuze) -> copy of the derelict 1000 kg HE -> lighter HE -> cluster ->
 -- heavy HE for MRBMs -> super-heavy HE and the MIRV bus for ICBMs.
--- builtin_only: part of a round (derelicts, rockets), never its own item. The rest are warhead items that go in a
+-- builtin_only: part of a round (derelicts, rockets), never its own item. severe: damage in the severe blast ring
+-- (default 4000; rocket warheads, which land 40 at a time, hit lighter: they still clear a nest, not a behemoth). The rest are warhead items that go in a
 -- launcher's warhead slot (module-type items of the "bmp-warhead" category, which fit nowhere else).
 -- Cost (recipes.lua): casings = warhead casings, explosives ~1 per 10 kg of HE, steel ~1 per 30 kg, parts = fuzing and
 -- guidance electronics on top.
 local w = {
-  ["bmp-warhead-rocket-20"] = {kind = "he", mass = 20, builtin_only = true},
+  ["bmp-warhead-rocket-20"] = {kind = "he", mass = 20, builtin_only = true, severe = 800},
   -- Fuel-air charge: a fuel cloud dispersed, then ignited. About twice the blast of the same weight of HE, plus fires.
-  ["bmp-warhead-rocket-thermobaric"] = {kind = "thermobaric", mass = 20, blast_mult = 2, builtin_only = true},
+  ["bmp-warhead-rocket-thermobaric"] = {kind = "thermobaric", mass = 20, blast_mult = 2, builtin_only = true, severe = 1000},
   ["bmp-warhead-rocket-90"] = {kind = "he", mass = 90, builtin_only = true},
   ["bmp-warhead-rocket-175"] = {kind = "he", mass = 175, builtin_only = true},
   ["bmp-warhead-rocket-300"] = {kind = "he", mass = 300, builtin_only = true},

@@ -80,9 +80,9 @@ end
 -- Fragment strikes and the air burst. control.lua sets the burst off where the round is when its dispenser opens,
 -- high over the aim point. The EmberGen air burst was simulated as 60 kg bursting 45 m up
 -- (tools/drafts/embergen_fx.py): shrunk to the dispenser's ~10 kg (and played faster the same way). Its smoke rose
--- out of the top of the simulation box, so its frames were rebuilt whole (tools/fxfeather.py --mirror-top, user
--- 2026-12-05): centred on that cut line, AIRBURST_CENTRE m up in the sim, so they come down by that much (scaled) to
--- centre the puff on the burst.
+-- out of the top of the simulation box, so its frames were rebuilt whole (tools/fxfeather.py --mirror-top): centred
+-- on that cut line, AIRBURST_CENTRE m up in the sim, so they come down by that much (scaled) to centre the puff on the
+-- burst.
 local AIRBURST_CENTRE, DISPENSER_KG = 95, 10
 for name, e in pairs(FX.effects) do
   if name:match("^frag%-") or name == "incburst" then

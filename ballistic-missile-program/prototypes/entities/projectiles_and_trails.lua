@@ -79,17 +79,18 @@ local FXP = require("prototypes.explosions")
 
 -- Crater, blast rings, fireball and smoke for a charge of `mass` kg. kind: "he" or "thermobaric" (fx_mass: the
 -- fuel-air charge itself, while `mass` is the HE it blasts like). With the sim sprites (prototypes/explosions.lua)
--- the look is theirs.
+-- the look is theirs. severe: the severe ring's damage (warheads.lua), three parts explosion to one physical.
 -- Small charges (rocket warheads, fired 40 at a time) get lighter effects to keep salvos cheap to simulate.
-local function explosion(mass, extra, kind, fx_mass)
+local function explosion(mass, extra, kind, fx_mass, severe)
   local b = blast(mass)
+  severe = severe or 4000
   local small = mass < 100
   local function od(r) return {{-r, -r}, {r, r}} end
   local e = {
     boom(mass), -- (first: control.lua notes what blast walls shield before the damage lands)
     {type = "destroy-cliffs", radius = b.crater},
     {type = "destroy-decoratives", radius = b.severe, include_soft_decoratives = true, include_decals = true},
-    area(b.severe, {{3000, "explosion"}, {1000, "physical"}}),
+    area(b.severe, {{severe * 0.75, "explosion"}, {severe * 0.25, "physical"}}),
     area(b.heavy, {{230, "explosion"}}),
     area(b.light, {{60, "explosion"}}),
     scatter("bmp-burning-debris", small and 2 or math.max(4, math.floor(mass ^ (1 / 3))), b.severe * 0.8),
@@ -132,9 +133,15 @@ data:extend({
     area(FRAG.severe, {{400, "physical"}}, {"ground-unit"}),
     area(FRAG.heavy, {{80, "physical"}}, {"ground-unit"}),
   }, FXP.frag_bomblet()),
+  -- An incendiary bomblet has no blast to speak of: it throws burning fill over ~6 tiles, sets people, vehicles and
+  -- biters within 9 alight (the flamethrower's burning sticker) and leaves the ground burning. Fire gets past the
+  -- physical and explosion armour that soaks up frag on the biggest biters; spawners and worms resist it.
   grenade("bmp-bomblet-incendiary", {
-    area(4, {{150, "fire"}}),
-    scatter("bmp-burning-debris", 3, 4),
+    area(6, {{300, "fire"}}),
+    {type = "nested-result", action = {type = "area", radius = 9, trigger_target_mask = {"ground-unit"},
+      action_delivery = {type = "instant", target_effects = {{type = "create-sticker", sticker = "fire-sticker"}}}}},
+    {type = "create-fire", entity_name = "fire-flame", initial_ground_flame_count = 10},
+    scatter("bmp-burning-debris", 5, 6),
     boom(5),
   }, FXP.incendiary_bomblet()),
   -- Burning propellant and airframe fragments.
@@ -183,7 +190,7 @@ end
 local function hit_effects(w, m)
   local id = impact_id(m, "hit")
   if w.kind == "he" then
-    return direct(explosion(w.mass, {{type = "script", effect_id = id}}))
+    return direct(explosion(w.mass, {{type = "script", effect_id = id}}, nil, nil, w.severe))
   elseif w.kind == "thermobaric" then
     -- Fuel-air: the blast of several times its weight in HE, a fire-damage pulse through the cloud, and burning ground.
     local r = blast(w.mass * w.blast_mult).heavy
@@ -192,7 +199,7 @@ local function hit_effects(w, m)
       area(r, {{120, "fire"}}),
       {type = "create-fire", entity_name = "fire-flame", initial_ground_flame_count = 6},
       scatter("bmp-burning-debris", 4, r * 0.6),
-    }, settings.startup["bmp-rocket-artillery"].value and "thermobaric" or nil, w.mass)) -- (only rockets carry it)
+    }, settings.startup["bmp-rocket-artillery"].value and "thermobaric" or nil, w.mass, w.severe)) -- (only rockets carry it)
   elseif w.kind == "kinetic" then
     return direct(kinetic(w.mass, id))
   end
@@ -251,7 +258,7 @@ end
 -- the nearest weight (bmp-cookoff-<kg>: the rockets' small ones too); its bomblets go off as bomblets.
 for name, w in pairs(warheads) do
   if w.kind == "he" then
-    local p = grenade("bmp-cookoff-" .. w.mass, explosion(w.mass))
+    local p = grenade("bmp-cookoff-" .. w.mass, explosion(w.mass, nil, nil, nil, w.severe))
     p.localised_name = {"item-name." .. name}
     data:extend({p})
   end

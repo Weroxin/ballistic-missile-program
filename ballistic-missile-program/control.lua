@@ -186,6 +186,14 @@ script.on_event(defines.events.on_tick, function(e)
   if pads.pad_tick(e.tick) then remote_ui.refresh_remote_users() end
 end)
 
+-- Opening a launcher held after a propellant leak (pads.scrap_leaked) lets it prep again.
+local function release(p)
+  if p and p.leak_hold then
+    p.leak_hold = nil
+    registry.update_overlay(p)
+  end
+end
+
 remote.add_interface("bmp", {
   strike = function(surface, force, target, opts)
     return strike(game.get_surface(surface), game.forces[force], target, opts)
@@ -206,6 +214,26 @@ remote.add_interface("bmp", {
   -- Flights nobody's view reaches aren't drawn (see "Seen or not"); game.take_screenshot is no player's view, so a
   -- test that photographs flights turns that off.
   set_culling = function(on) storage.cull_off = not on or nil end,
+  -- For tests and the tips scenes: how long a launcher's ready missile has been fueled, a corroded one leaking (as
+  -- the 10-minute check does at random), the launcher let go again (as opening it does), an early-warning mark on a
+  -- launcher, and whether the remote may fire at a spot.
+  fueled = function(unit_number, minutes)
+    local p = storage.pads[unit_number]
+    if p and p.ready and p.ready.fueled then p.ready.fueled = game.tick - math.floor(minutes * 3600) end
+  end,
+  leak = function(unit_number)
+    local p = storage.pads[unit_number]
+    if p and p.ready and p.entity.valid then pads.scrap_leaked(p) return true end
+  end,
+  release = function(unit_number) release(storage.pads[unit_number]) end,
+  mark_site = function(force, surface, pos)
+    local f, s = game.forces[force], game.get_surface(surface)
+    if f and s then early_warning.mark_site(f, s, pos, {type = "item", name = "bmp-imported-srbm"}, "Launch site", 3 * 60 * 60, true) end
+  end,
+  can_target = function(force, surface, pos)
+    local f, s = game.forces[force], game.get_surface(surface)
+    return f ~= nil and s ~= nil and remote_ui.can_target(s, f, pos)
+  end,
 })
 
 -- Opening the map swaps controllers, so re-check what the player holds afterwards too.
@@ -285,6 +313,7 @@ script.on_event(defines.events.on_gui_opened, function(e)
     if launcher.valid then player.opened = launcher end
     return
   end
+  if e.entity then release(storage.pads[e.entity.unit_number]) end
   truck_gui(player, e.entity)
   ad_gui(player, e.entity)
 end)
@@ -429,5 +458,5 @@ commands.add_command("bmp-hostile", {"bmp.cmd-hostile-help"}, function(cmd)
   e.force = hostile and range or player.force
   register(e) -- (one placed in the map editor may never have raised a build event, so air defense never knew it)
   player.print({hostile and "bmp.cmd-hostile-on" or "bmp.cmd-hostile-off", {"entity-name." .. e.name}})
-  if hostile and not AD.ammo(e, airdefense[e.name].ammo) then player.print({"bmp.cmd-hostile-empty", {"entity-name." .. e.name}}) end
+  if hostile and not AD.ammo(e) then player.print({"bmp.cmd-hostile-empty", {"entity-name." .. e.name}}) end
 end)

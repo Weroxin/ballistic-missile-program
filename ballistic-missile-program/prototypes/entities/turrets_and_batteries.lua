@@ -31,11 +31,15 @@ local function turret(src, name, ammo_category)
   return t
 end
 
+-- The guns engage rockets and missiles by script only (airdefense.lua ammo: rounds per engagement); the mask keeps
+-- them from spending that ammunition on biters and other ground targets.
 local flak = turret("gun-turret", "bmp-flak-turret", "bmp-flak")
 flak.attack_parameters.cooldown, flak.max_health = 10, 500
+flak.surface_conditions, flak.attack_target_mask = ground_only(), {"bmp-incoming-missile"}
 
 local pd = turret("gun-turret", "bmp-point-defense-turret", "bullet")
 pd.attack_parameters.cooldown, pd.max_health = 3, 600
+pd.surface_conditions, pd.attack_target_mask = ground_only(), {"bmp-incoming-missile"}
 pd.energy_source = {type = "electric", usage_priority = "primary-input", buffer_capacity = "5MJ", input_flow_limit = "1MW"}
 pd.energy_per_shot = "5kJ"
 

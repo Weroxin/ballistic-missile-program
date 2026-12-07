@@ -15,7 +15,6 @@ local function apply_filters(entity)
     local f = inv.get_filter(i)
     if not (f and f.name == want) then inv.set_filter(i, want) end
   end
-  inv.set_bar()
 end
 
 -- What a launcher is doing, for its alt-mode overlay and the remote's labels.
@@ -26,6 +25,7 @@ local function status_of(p)
     if p.ready.fueled then return {"bmp.status-fueled", math.floor((game.tick - p.ready.fueled) / 3600)} end
     return {"bmp.status-ready"}
   end
+  if p.leak_hold then return {"bmp.status-leak-hold"} end
   local recipe = e.get_recipe()
   if recipe and p.item and not launchables[p.item].warhead and not slot_warhead(e, p.item) then
     local raw = slot_warhead(e)
@@ -39,8 +39,24 @@ local function status_of(p)
   return recipe and {"bmp.status-waiting"} or {"bmp.status-no-round"}
 end
 
+-- What a launcher's window and tooltip say while the script holds it, instead of the game's "Disabled by script".
+local DIODE = defines.entity_status_diode
+local function hold_status(p)
+  local e = p.entity
+  if not e.disabled_by_script then return nil end
+  if storage.transitions[e.unit_number] then return {diode = DIODE.yellow, label = {"bmp.hold-moving"}} end
+  if p.ready or p.launching then return {diode = DIODE.green, label = {"bmp.hold-ready"}} end
+  if p.leak_hold then return {diode = DIODE.red, label = {"bmp.hold-leak"}} end
+  if not p.item then return nil end
+  local raw = slot_warhead(e)
+  if not raw then return {diode = DIODE.red, label = {"bmp.hold-no-warhead"}} end
+  return {diode = DIODE.red, label = warheads[raw].icbm_only and {"bmp.hold-icbm-only"}
+    or {"bmp.hold-heavy-warhead", missiles[p.item].max_warhead}}
+end
+
 -- Alt-mode overlay above every launcher, seen by its own force: round, status and a progress bar
--- (blue while in prep, green when ready, orange once a fueled missile has started to corrode).
+-- (blue while in prep, green when ready, orange once a fueled missile has started to corrode). The launcher's own
+-- status line (hold_status) is kept in step with it.
 local BAR_COLORS = {{0.3, 0.6, 1}, {0.3, 0.9, 0.3}, {1, 0.5, 0.1}}
 local function update_overlay(p)
   local e, o = p.entity, p.overlay
@@ -66,6 +82,9 @@ local function update_overlay(p)
   local icons, status = item and round_icons(item, warhead) or "", status_of(p)
   local key = icons .. "|" .. table.concat(status, "|")
   if o.key ~= key then o.text.text, o.key = {"", icons, " ", status}, key end
+  local hold = hold_status(p)
+  local hold_key = hold and table.concat(hold.label, "|") or ""
+  if p.hold_key ~= hold_key then e.custom_status, p.hold_key = hold, hold_key end
   local frac = p.ready and 1 or (e.is_crafting() and e.crafting_progress or 0)
   if o.frac ~= frac then
     o.bar.right_bottom, o.frac = {entity = e, offset = {-o.half + 2 * o.half * frac, o.top - 0.05}}, frac

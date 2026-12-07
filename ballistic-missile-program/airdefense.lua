@@ -4,7 +4,8 @@
 -- faster. Each interceptor class is tuned to the threat of its era. Chances go through roll.failure_chance, so ammo
 -- quality helps and, with `learns`, interceptor guidance research and firing experience help too.
 -- ignore: families the site holds fire on until a player ticks them in its panel.
--- cooldown: ticks between engagements, so salvos saturate a site. ammo: items used per engagement.
+-- cooldown: ticks between engagements, so salvos saturate a site. ammo: rounds fired per engagement (a gun's burst
+-- comes out of its magazine; a battery fires one interceptor).
 -- energy: joules drawn from the turret's buffer per engagement. shot: how the engagement looks.
 -- Batteries: interceptor = the ammo item they fire, category = its ammo category, tint = turret and missile colour.
 -- Families: rocket (barrage), heavy-rocket, siege-rocket, quake-rocket, srbm, mrbm (much faster reentry: only the
@@ -12,10 +13,10 @@
 local LEARN = "bmp-interceptor-guidance-"
 return {
   -- Inspired by self-propelled quad autocannons.
-  ["bmp-flak-turret"] = {radius = 25, cooldown = 60, ammo = 1, shot = "flak", order = "a", tint = {0.72, 0.78, 0.5},
+  ["bmp-flak-turret"] = {radius = 25, cooldown = 60, ammo = 3, shot = "flak", order = "a", tint = {0.72, 0.78, 0.5},
     chance = {rocket = 0.4, ["heavy-rocket"] = 0.3, ["siege-rocket"] = 0.22, ["quake-rocket"] = 0.12, srbm = 0.02, mrbm = 0.01}},
   -- Inspired by radar-guided close-in weapon systems.
-  ["bmp-point-defense-turret"] = {radius = 20, cooldown = 30, ammo = 2, energy = 500000, shot = "cannon", order = "b",
+  ["bmp-point-defense-turret"] = {radius = 20, cooldown = 30, ammo = 5, energy = 500000, shot = "cannon", order = "b",
     tint = {0.85, 0.9, 1},
     chance = {rocket = 0.6, ["heavy-rocket"] = 0.48, ["siege-rocket"] = 0.38, ["quake-rocket"] = 0.25, srbm = 0.12, mrbm = 0.04}},
 
@@ -43,8 +44,9 @@ return {
     interceptor = "bmp-high-altitude-interceptor", category = "bmp-high-altitude", tint = {0.95, 0.7, 0.6},
     chance = {["siege-rocket"] = 0.15, ["quake-rocket"] = 0.3, srbm = 0.5, mrbm = 0.3, icbm = 0.15}},
   -- Inspired by exo-atmospheric hit-to-kill interceptors: meets long-range missiles in space, far out (back: tiles short
-  -- of the impact point), so it can kill a MIRV bus before it splits. SRBMs never leave the atmosphere.
+  -- of the impact point), so it can kill a MIRV bus before it splits. SRBMs never leave the atmosphere. An MRBM is no
+  -- harder to catch up there than an ICBM.
   ["bmp-exo-battery"] = {radius = 200, back = 150, cooldown = 300, ammo = 1, shot = "interceptor", order = "g", learns = LEARN,
     interceptor = "bmp-exo-interceptor", category = "bmp-exo", tint = {0.8, 0.75, 1},
-    chance = {mrbm = 0.35, icbm = 0.5}},
+    chance = {mrbm = 0.5, icbm = 0.5}},
 }

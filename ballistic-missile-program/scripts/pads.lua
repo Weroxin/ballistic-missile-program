@@ -156,7 +156,7 @@ local function show(p)
   elseif prepping and look then
     local g = e.crafting_progress
     -- While the missile is being raised or the arm folds down, on_tick poses it every tick (prep_pose), not just
-    -- on this 10-tick round: at 6 steps a second the swing looked jittery (players' report, 2026-11-30).
+    -- on this 10-tick round: at 6 steps a second the swing looked jittery.
     storage.posing[e.unit_number] = (g > 0.15 and g < 0.95) or nil
     prep_pose(p, look, g)
   else
@@ -203,7 +203,9 @@ local function pose_tick()
 end
 
 -- Inserters can't fill module slots, so a launcher waiting for a warhead takes one from any inserter stuck trying
--- to drop a warhead into it. (The inserters around it are looked up once a second, p.ins.)
+-- to drop a warhead into it: the one in its hand, or one from the chest or warhead plant it picks up from (not a
+-- belt). (The inserters around it are looked up once a second, p.ins.) A filter with no quality, or a quality with
+-- no comparison, takes better warheads too: only an explicit comparison (such as "= normal") holds them back.
 local function warhead_from_inserters(p, e, item, tick)
   local b = p.box or e.selection_box
   p.box = b
@@ -217,10 +219,11 @@ local function warhead_from_inserters(p, e, item, tick)
     local allow = ins.inserter_filter_mode == "whitelist"
     for i = 1, ins.filter_slot_count do
       local f = ins.get_filter(i)
-      if type(f) == "string" then f = {name = f, quality = "normal"} end
+      if type(f) == "string" then f = {name = f} end
       if f and (not f.name or f.name == stack.name) then
         if not f.quality then return allow end
-        local a, b, op = stack.quality.level, prototypes.quality[f.quality].level, f.comparator or "="
+        local q = type(f.quality) == "string" and prototypes.quality[f.quality] or f.quality
+        local a, b, op = stack.quality.level, q.level, f.comparator or "≥"
         if op == "=" and a == b or op == ">" and a > b or op == "<" and a < b
           or op == "≥" and a >= b or op == "≤" and a <= b or op == "≠" and a ~= b then return allow end
       end
@@ -276,7 +279,7 @@ local function prep(p, e, unit, tick)
     warhead_from_inserters(p, e, p.item, tick)
     w = slot_warhead(e)
   end
-  local hold = needs and not (w and fits(p.item, w)) or false
+  local hold = p.leak_hold or needs and not (w and fits(p.item, w)) or false
   if e.disabled_by_script ~= hold then e.disabled_by_script = hold end
   -- Resolve this craft before reading a possibly different recipe on the next poll.
   p.crafting_item = e.is_crafting() and p.item or nil
@@ -314,6 +317,24 @@ local function pad_tick(tick)
   return changed or (storage.remote_dirty and tick - storage.remote_at >= 60)
 end
 
+-- A fueled missile that corroded through is scrapped in a fire on its launcher, which is then held (its window and
+-- alt-mode overlay say so) until someone opens it: fed by inserters or truck cargo it would otherwise prep, fuel and
+-- leak its stock away unseen, one every few minutes.
+local function scrap_leaked(p)
+  local r, pad = p.ready, p.entity
+  leak(pad)
+  local msg = {"bmp.idle-leak", prototypes.item[r.item].localised_name, gps(pad.position, pad.surface)}
+  pad.force.print(msg)
+  for _, player in pairs(pad.force.connected_players) do
+    player.add_custom_alert(pad, {type = "item", name = r.item}, msg, true)
+  end
+  pad.force.play_sound({path = "utility/alert_destroyed"})
+  local station = station_near(pad)
+  if station then give(station, "bmp-propulsion-telemetry", 1) end
+  p.ready, p.finished, p.leak_hold = nil, pad.products_finished, true
+  update_overlay(p)
+end
+
 -- Liquid missiles left fueled get one warning when the oxidizer starts to bite. Returns true when one leaked.
 local function idle_leak(e)
   -- Past 10 minutes a fueled missile can also spring a leak just sitting there: about 2% a minute.
@@ -326,12 +347,8 @@ local function idle_leak(e)
         r.warned = true
         pad.force.print({"bmp.fuel-warning", prototypes.item[r.item].localised_name, gps(pad.position, pad.surface)})
       elseif math.random() < IDLE_LEAK then
-        leak(pad)
-        pad.force.print({"bmp.idle-leak", prototypes.item[r.item].localised_name, gps(pad.position, pad.surface)})
-        local station = station_near(pad)
-        if station then give(station, "bmp-propulsion-telemetry", 1) end
-        p.ready, p.finished, pad.disabled_by_script, changed = nil, pad.products_finished, false, true
-        update_overlay(p)
+        scrap_leaked(p)
+        changed = true
       end
     end
   end
@@ -342,5 +359,5 @@ return {
   SITE = SITE, MOUTH = MOUTH, APRON = APRON, SLICES = SLICES, IGNITE = IGNITE, SOLID_HOLD = SOLID_HOLD,
   LIQUID_HOLD = LIQUID_HOLD, DOORS = DOORS, SILO_RISE = SILO_RISE, EMERGE = EMERGE, seat_of = seat_of,
   clear_vis = clear_vis, set_doors = set_doors, finish_salvo = finish_salvo, pose_tick = pose_tick,
-  pad_tick = pad_tick, idle_leak = idle_leak,
+  pad_tick = pad_tick, idle_leak = idle_leak, scrap_leaked = scrap_leaked,
 }

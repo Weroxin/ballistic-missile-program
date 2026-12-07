@@ -14,10 +14,21 @@ local kill_flight, hear = flights.kill_flight, flights.hear
 
 local AD = {}
 
-function AD.ammo(turret, n)
+-- The first loaded ammo stack. An engagement fires `rounds` (airdefense.lua ammo) out of it: a gun's burst takes
+-- rounds out of its magazines, not whole magazines; a battery fires one interceptor. The last rounds of a stack still
+-- make a (shorter) burst.
+function AD.ammo(turret)
   local inv = turret.get_inventory(defines.inventory.turret_ammo)
   for i = 1, #inv do
-    if inv[i].valid_for_read and inv[i].count >= n then return inv[i] end
+    if inv[i].valid_for_read then return inv[i] end
+  end
+end
+function AD.spend(stack, rounds)
+  while rounds > 0 and stack.valid_for_read do
+    local n = math.min(rounds, stack.ammo)
+    if n <= 0 then break end
+    stack.drain_ammo(n)
+    rounds = rounds - n
   end
 end
 
@@ -77,13 +88,14 @@ end
 -- Interceptor batteries fire as soon as the threat's ground track enters their range, and meet it where an interceptor flying INTERCEPTOR_SPEED
 -- from there catches it, never less than 45 ticks in the air. Their range is LAUNCH_REACH x the radius they cover
 -- (which impacts they defend stays the radius): a missile crosses the radius itself in under a second, so launched
--- there an interceptor met it ~20 tiles out ("why are the ranges of the interceptors so short?"). Returns launch
--- tick, burst tick, burst position (screen), or nothing when it can't catch it before `arrive`.
-local LAUNCH_REACH = 2
+-- there an interceptor met it only ~20 tiles out. At 2 x an SRBM
+-- coming down near the attacker-facing edge, or an MRBM, crossed it too late to be caught: 3 leaves no such gap.
+-- Returns launch tick, burst tick, burst position (screen), or nothing when it can't catch it before `arrive`.
+local LAUNCH_REACH = 3
 function AD.meet(f, t, radius, arrive)
   radius = radius * LAUNCH_REACH
   -- not before the threat pitches over (its vertical climb, f.climb): no boost-phase kills over the launcher's own
-  -- pad, whose debris fell on it (prerelease item 3: the logic test's pad, 90 tiles from the enemy battery)
+  -- pad, whose debris fell on it (a pad 90 tiles from an enemy battery)
   local now = math.max(game.tick, f.start + (f.climb or 0))
   local function inside(tick)
     local x, y = locate(f, tick)
@@ -118,7 +130,8 @@ local function plan_intercepts(f, phase)
   local here = storage.ad[f.si]
   if not here then return false end
   local m, d = missiles[f.item], math.max(distance(f.from, f.to), 1)
-  local evade = not f.salvo and phase ~= "bus" and f.force.technologies["bmp-maneuvering-rv"].researched and MANEUVER or 1
+  -- (a MIRV bus carries maneuvering RVs too: the same odds in every phase, so an ICBM is no easier to stop than an MRBM)
+  local evade = not f.salvo and f.force.technologies["bmp-maneuvering-rv"].researched and MANEUVER or 1
   local sites = {}
   for unit, site in pairs(here) do
     local t, def = site.entity, airdefense[site.name]
@@ -140,7 +153,7 @@ local function plan_intercepts(f, phase)
         launch = def.interceptor and AD.launch_tick(t, at, burst)
       end
       if at and at > game.tick and AD.available(unit, at, def.cooldown) then
-        local stack = AD.ammo(t, def.ammo)
+        local stack = AD.ammo(t)
         if stack and (not def.interceptor or launch) then
           sites[#sites + 1] = {turret = t, unit = unit, at = at, burst = burst, launch = launch, stack = stack,
             chance = AD.chance(t, def, base, stack.quality.level) * evade}
@@ -156,7 +169,7 @@ local function plan_intercepts(f, phase)
     if i > MAX_ENGAGERS then break end
     local t, stack = s.turret, s.stack
     local def = airdefense[t.name]
-    if stack.count == def.ammo then stack.clear() else stack.count = stack.count - def.ammo end
+    AD.spend(stack, def.ammo)
     local bookings = storage.ad_free[s.unit] or {}
     bookings[#bookings + 1], storage.ad_free[s.unit] = s.at, bookings
     if def.energy then t.energy = t.energy - def.energy end
@@ -297,7 +310,7 @@ end
 
 function AD.refresh(frame, entity)
   local def = airdefense[entity.name]
-  local stack = AD.ammo(entity, def.ammo)
+  local stack = AD.ammo(entity)
   for family, base in pairs(def.chance) do
     local chance = AD.chance(entity, def, base, stack and stack.quality.level or 0)
     local caption = {"bmp.ad-target", {"bmp.family-" .. family}, math.floor(chance * 100 + 0.5)}

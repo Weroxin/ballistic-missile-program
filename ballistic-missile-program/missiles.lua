@@ -94,11 +94,12 @@ return {
     launcher = "bmp-heavy-launcher", reload = 180, tech = "bmp-heavy-rocket-artillery",
     base = {propulsion = 0.95, guidance = 0.92, airframe = 0.97, warhead = 0.94},
   },
-  -- Quake rocket: one huge unguided rocket, inspired by Zelzal ("earthquake").
+  -- Quake rocket: one huge unguided rocket, inspired by Zelzal ("earthquake"). Its niche: a cheap, mass-produced
+  -- heavy hitter that outranges a light-warhead SRBM, with no missile parts, pad or propellant, off a fixed rail.
   ["bmp-quake-rocket"] = {
-    projectile = "quake-rocket", range = 200, min_range = 60, builtin = "bmp-warhead-rocket-300", pad_mass = 300, breakup_mass = 100,
-    speed = 0.55, salvo = 1, salvo_seconds = 1, cep = 0.15, propulsion_split = {0.5, 0.6},
-    launcher = "bmp-quake-launcher", reload = 180, tech = "bmp-quake-rocket",
+    projectile = "quake-rocket", range = 260, min_range = 60, builtin = "bmp-warhead-rocket-300", pad_mass = 300, breakup_mass = 100,
+    speed = 0.55, salvo = 1, salvo_seconds = 1, cep = 0.1, propulsion_split = {0.5, 0.6},
+    launcher = "bmp-quake-launcher", reload = 120, tech = "bmp-quake-rocket",
     base = {propulsion = 0.95, guidance = 0.94, airframe = 0.96, warhead = 0.935}, -- ~20% failures before research
   },
 }
