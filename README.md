@@ -9,6 +9,7 @@ radars hear launches, and flak, point defense and interceptor batteries shoot do
   [explosion graphics](https://mods.factorio.com/mod/ballistic-missile-program-fx)
 - **Downloads:** [GitHub releases](https://github.com/Weroxin/ballistic-missile-program/releases)
 - **Discord:** [discord.gg/X6cdTcU25R](https://discord.gg/X6cdTcU25R)
+- **Support the mod:** [Buy me a coffee](https://buymeacoffee.com/bmpfactorio)
 
 ## Trailer
 
