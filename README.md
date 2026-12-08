@@ -5,9 +5,10 @@ missiles, fly them, tear them down and learn to build your own, from barrage roc
 MIRV-tipped ICBMs. Early missiles fail often, and every launch teaches you something. The enemy can see you coming:
 radars hear launches, and flak, point defense and interceptor batteries shoot down what comes in.
 
-**Mod portal:** [Ballistic Missile Program](https://mods.factorio.com/mod/ballistic-missile-program) ·
-[explosion graphics](https://mods.factorio.com/mod/ballistic-missile-program-fx) · **Discord:** https://discord.gg/X6cdTcU25R ·
-**Downloads:** [releases](https://github.com/Weroxin/ballistic-missile-program/releases)
+- **Mod portal:** [Ballistic Missile Program](https://mods.factorio.com/mod/ballistic-missile-program) and its
+  [explosion graphics](https://mods.factorio.com/mod/ballistic-missile-program-fx)
+- **Downloads:** [GitHub releases](https://github.com/Weroxin/ballistic-missile-program/releases)
+- **Discord:** [discord.gg/X6cdTcU25R](https://discord.gg/X6cdTcU25R)
 
 ## Trailer
 
