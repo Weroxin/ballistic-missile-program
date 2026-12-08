@@ -28,6 +28,8 @@ function c.power(s, x, y, force)
   local sub = s.create_entity{name = "substation", position = {x, y + 20}, force = force}
   local eei = s.create_entity{name = "electric-energy-interface", position = {x, y + 22}, force = force}
   eei.power_production, eei.electric_buffer_size = 1e9, 1e11
+  -- (a pad explosion in the scene must not cut the power the next loop needs)
+  pole.destructible, sub.destructible, eei.destructible = false, false, false
   local copper = defines.wire_connector_id.pole_copper
   pole.get_wire_connector(copper, true).connect_to(sub.get_wire_connector(copper, true), false)
   return pole

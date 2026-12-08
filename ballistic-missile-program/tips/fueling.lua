@@ -10,6 +10,7 @@ c.power(s, -2.5, 4.5)
 for x, fluid in pairs({[-0.5] = "bmp-missile-fuel", [1.5] = "bmp-oxidizer"}) do
   for y = -0.5, -16.5, -1 do s.create_entity{name = "pipe", position = {x, y}, force = "player"}.destructible = false end
   local source = s.create_entity{name = "infinity-pipe", position = {x, -17.5}, force = "player"}
+  source.destructible = false
   source.set_infinity_pipe_filter{name = fluid, percentage = 1}
 end
 

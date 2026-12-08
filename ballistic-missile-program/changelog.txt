@@ -1,4 +1,25 @@
 ---------------------------------------------------------------------------------------------------
+Version: 3.4.1
+Date: 2026-12-08
+  Features:
+    - Range layers: four new shortcut-bar toggles beside the targeting remote show, for everything of yours, what the early-warning radars hear, how far each launcher's round reaches (a rocket truck's as its firing cone), what the ground stations and test sensors record, and what each air-defense site defends. Each layer on its own, on the map and in the world, kept up to date while it is on.
+  Ease of use:
+    - Early-warning radar reach: while you hold a radar, the map shows the reach of every early-warning radar you have built and of their ghosts, so one placed from the map shows its range at once (holding a ground station, test sensor or launch pad shows the stations' and sensors' reach instead). In the world, placing or pointing at one shows its own reach, as for the ground station and test sensor.
+  Bugfixes:
+    - An air-defense shot that is booked but never fired (its turret switched off, handed to another force or moved to another surface first, or its target already gone) gives back its interceptor and energy, no longer fires anyway, and no longer counts as firing experience.
+    - Stowing a rocket truck can no longer be broken half way by another mod reacting to the new truck.
+    - Cloning a stowed rocket truck keeps the round and reload it carries; a cloned deployed truck keeps its burning fuel and a hold after a leak.
+    - A launcher moved by another mod's teleport looks for warhead inserters around its new spot, and a deployed truck's body moves with it.
+    - Merging forces keeps early-warning marks on enemy launchers, signal-scanner finds and salvo reports still to come with the force that remains.
+    - The targeting remote's labels update as soon as a launcher's warhead changes; holding a radar, station, sensor or pad as a ghost shows coverage too.
+    - Signal scanners can be built on Nauvis only (they could be built on any surface with Nauvis's air pressure, such as ones other mods create).
+    - Missile tooltips give the full reach of a pad explosion (severe, heavy and light damage); warhead tooltips round ranges down as targeting does.
+    - A blast door moved by another mod's teleport no longer leaves end posts on its old neighbours.
+    - Tips and tricks: the scenes keep their power and pipes through a pad explosion; with rocket artillery off, the air-defense tip no longer shows an empty scene.
+  Optimizations:
+    - Loading a save with many telemetry stations and test sensors after an update is quicker.
+
+---------------------------------------------------------------------------------------------------
 Version: 3.4.0
 Date: 2026-12-07
   Balancing:

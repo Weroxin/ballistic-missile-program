@@ -117,11 +117,22 @@ function AD.meet(f, t, radius, arrive)
   end
 end
 
--- A turret switched off by a circuit condition or a script books no shots; one switched off, or no longer hostile to
--- the attacker, by the time a booked shot is due doesn't fire it.
+-- A turret switched off by a circuit condition or a script books no shots; one switched off, handed to another force,
+-- moved to another surface or no longer hostile to the attacker by the time a booked shot is due doesn't fire it.
 local function switched_off(t) return t.disabled_by_control_behavior or t.disabled_by_script end
 local function can_fire(t, ev)
-  return not switched_off(t) and (not ev.attacker.valid or t.force.is_enemy(ev.attacker))
+  return not switched_off(t) and t.force == ev.defender and ev.projectile.si == t.surface_index
+    and (not ev.attacker.valid or t.force.is_enemy(ev.attacker))
+end
+
+-- A booked shot that doesn't go gives back what booking it took: the interceptor and the energy (a gun's few rounds
+-- stay spent). ev.paid: nil for shots booked before 3.4.1.
+local function refund(ev)
+  local t, paid = ev.turret, ev.paid
+  if not (paid and t.valid) then return end
+  ev.paid = nil
+  if paid.item then t.insert({name = paid.item, quality = paid.quality, count = 1}) end
+  if paid.energy then t.energy = t.energy + paid.energy end
 end
 
 local launch_interceptor
@@ -169,14 +180,14 @@ local function plan_intercepts(f, phase)
     if i > MAX_ENGAGERS then break end
     local t, stack = s.turret, s.stack
     local def = airdefense[t.name]
+    local paid = {item = def.interceptor and stack.name or nil, quality = stack.quality.name, energy = def.energy}
     AD.spend(stack, def.ammo)
     local bookings = storage.ad_free[s.unit] or {}
     bookings[#bookings + 1], storage.ad_free[s.unit] = s.at, bookings
     if def.energy then t.energy = t.energy - def.energy end
-    if def.learns then bump(t.force, t.name) end
     local hit = math.random() >= 1 - s.chance
     local ev = {tick = s.at, turret = t, name = t.name, defender = t.force, attacker = f.force, projectile = f,
-      family = m.projectile, burst = s.burst, hit = hit, item = f.item, salvo = f.salvo, launched = false}
+      family = m.projectile, burst = s.burst, hit = hit, item = f.item, salvo = f.salvo, launched = false, paid = paid}
     if s.launch then
       if s.launch == game.tick then launch_interceptor(ev, game.tick) else schedule(s.launch, {launch = ev}) end
     end
@@ -193,7 +204,7 @@ end
 function launch_interceptor(ev, tick)
   local t = ev.turret
   ev.launched = false
-  if not (t.valid and ev.projectile.valid and can_fire(t, ev)) then return end
+  if not (t.valid and ev.projectile.valid and can_fire(t, ev)) then return refund(ev) end
   aim(t, ev.burst)
   -- It leaves its canister with a flash, the cover's pop and ground smoke (the game's artillery smoke, under the
   -- battery: bmp-interceptor-launch-smoke, entities/turrets_and_batteries.lua).
@@ -212,6 +223,8 @@ function launch_interceptor(ev, tick)
   end
   ev.launched = t.surface.create_entity({name = exists(fly) and fly or "bmp-interceptor", position = t.position,
     target = target, force = t.force, source = t, speed = math.max(0.001, distance(t.position, ev.burst) / duration)}) ~= nil
+  ev.paid = nil
+  if airdefense[t.name].learns then bump(t.force, t.name) end -- (firing experience: only shots that went)
 end
 
 -- (tiles, as the turret sheets draw them: sprites.lua's head shift, the barrel tips measured on the 64-direction sheets)
@@ -255,10 +268,11 @@ end
 local DEBRIS = {srbm = {"bmp-falling-debris", 5, "big-explosion"}, rocket = {"bmp-burning-debris", 1, "medium-explosion"}}
 local function resolve(ev)
   local p = ev.projectile
-  if not p.valid then return end
-  if airdefense[ev.name].interceptor then
+  local gun = not airdefense[ev.name].interceptor
+  if not p.valid then return gun and refund(ev) end
+  if not gun then
     if ev.launched == false then return end
-  elseif not (ev.turret.valid and can_fire(ev.turret, ev)) then return end
+  elseif not (ev.turret.valid and can_fire(ev.turret, ev)) then return refund(ev) end
   local pos = p.pos or ev.burst
   shoot(ev, pos)
   if airdefense[ev.name].learns and ev.turret.valid then

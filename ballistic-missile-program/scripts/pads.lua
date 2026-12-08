@@ -271,10 +271,12 @@ local function prep(p, e, unit, tick)
   else
     p.item = nil
   end
-  if p.item ~= was then storage.remote_dirty = true end -- (the remote's list and labels show the new round)
   -- A domestic body can't start (or carry on) prep without a warhead in the slot.
   local needs = p.item and not launchables[p.item].warhead
   local w = needs and slot_warhead(e)
+  if p.item ~= was or (w or nil) ~= p.slot then -- (the remote's list and labels show the new round and its range)
+    p.slot, storage.remote_dirty = w or nil, true
+  end
   if needs and not w then
     warhead_from_inserters(p, e, p.item, tick)
     w = slot_warhead(e)

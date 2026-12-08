@@ -64,6 +64,14 @@ function M.built(gate)
     storage.blast_door_registrations[registration] = {
       unit = gate.unit_number, surface = gate.surface.index, position = gate.position,
     }
+  else -- (moved by another mod's teleport: the neighbours it left lose its end posts, and it is found where it is now)
+    local info = storage.blast_door_registrations[script.register_on_object_destroyed(gate)]
+    local p = gate.position
+    if info and (info.surface ~= gate.surface.index or info.position.x ~= p.x or info.position.y ~= p.y) then
+      local old_surface, old_pos = game.get_surface(info.surface), info.position
+      info.surface, info.position = gate.surface.index, p
+      refresh_neighbours(old_surface, old_pos, gate.unit_number)
+    end
   end
   state.key = nil -- (rotated or rebuilt: draw again)
   refresh(state)

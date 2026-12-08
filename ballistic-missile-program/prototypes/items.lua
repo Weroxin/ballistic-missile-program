@@ -165,6 +165,17 @@ data:extend({{
   icon = "__ballistic-missile-program__/graphics/shortcut/bmp-missile-remote-x56.png", icon_size = 56,
   small_icon = "__ballistic-missile-program__/graphics/shortcut/bmp-missile-remote-x24.png", small_icon_size = 24,
 }})
+-- Range-layer toggles beside it (scripts/remote.lua layers): each shows one kind of reach for all of the force's, on
+-- the map and in the world, while it is on. (Glyphs: tools/shortcut.py.)
+local FIRST = settings.startup["bmp-rocket-artillery"].value and "bmp-rocket-artillery" or "bmp-foreign-supplier"
+for i, l in ipairs({{"ew", "bmp-early-warning"}, {"launchers", FIRST}, {"telemetry", FIRST}, {"air-defense", "bmp-flak-turret"}}) do
+  if l[1] ~= "air-defense" or settings.startup["bmp-air-defense"].value then
+    local glyph = "__ballistic-missile-program__/graphics/shortcut/bmp-show-" .. l[1]
+    data:extend({{type = "shortcut", name = "bmp-show-" .. l[1], order = "e[bmp-missile-remote]-" .. i, action = "lua",
+      toggleable = true, unavailable_until_unlocked = true, technology_to_unlock = l[2],
+      icon = glyph .. "-x56.png", icon_size = 56, small_icon = glyph .. "-x24.png", small_icon_size = 24}})
+  end
+end
 
 -- Tooltips: range and effect for every round, body and warhead.
 local missiles, blast = require("missiles"), require("blast")
@@ -220,8 +231,7 @@ local function missile_fields(m, range, warhead_line)
   }
   if m.salvo then f[#f + 1] = field("salvo", {"bmp.tt-salvo-value", tostring(m.salvo), tostring(m.salvo_seconds)}, 5) end
   if not m.salvo then -- (an engine failing on the launcher: missiles.lua pad_mass, as a blast)
-    local b = blast(m.pad_mass)
-    f[#f + 1] = field("pad-blast", {"bmp.tt-pad-blast-value", n(b.severe), n(b.heavy)}, 35)
+    f[#f + 1] = field("pad-blast", blast_value(m.pad_mass), 35)
   end
   return f
 end
@@ -248,7 +258,8 @@ for name, w in pairs(warheads) do
     table.sort(bodies, function(a, b) return a[2] < b[2] end)
     local fits = {""}
     for i, b in ipairs(bodies) do
-      if i <= 8 then fits[#fits + 1] = {"", i > 1 and ", " or "", {"item-name." .. b[1]}, " ", n(b[2])} end
+      -- (whole tiles, rounded down as targeting does: constants.lua round_range)
+      if i <= 8 then fits[#fits + 1] = {"", i > 1 and ", " or "", {"item-name." .. b[1]}, " ", tostring(math.floor(b[2]))} end
     end
     local f = warhead_fields(w)
     f[#f + 1] = field("fits", {"bmp.tt-fits-value", fits}, 25)

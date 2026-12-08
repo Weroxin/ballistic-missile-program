@@ -281,8 +281,9 @@ end
 local function complete_stow(launcher)
   local surface, pos, unit = launcher.surface, launcher.position, launcher.unit_number
   local p, name = storage.pads[unit], TRUCK_OF[launcher.name]
-  local truck = surface.create_entity({name = name, position = pos, force = launcher.force,
-    quality = launcher.quality, raise_built = true})
+  -- (its build event is raised once the swap is done: another mod's handler could otherwise remove the launcher
+  -- half way through)
+  local truck = surface.create_entity({name = name, position = pos, force = launcher.force, quality = launcher.quality})
   if not (truck and truck.valid) then
     p.ext, launcher.disabled_by_script = 1, p.ready ~= nil
     return
@@ -320,6 +321,7 @@ local function complete_stow(launcher)
   clear_truck_stores(unit)
   storage.pads[unit], storage.remote_dirty = nil, true -- (the remote's rings and labels lose it)
   launcher.destroy()
+  script.raise_script_built({entity = truck})
 end
 
 local function burner_of(launcher) return prototypes.entity[TRUCK_OF[launcher.name]].burner_prototype end

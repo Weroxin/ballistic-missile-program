@@ -76,6 +76,8 @@ local function reach(tiles)
   return {sprite = {filename = "__ballistic-missile-program__/graphics/radius-visualisation.png", size = 256},
     distance = tiles}
 end
+-- (what each early-warning radar hears: scripts/constants.lua EARLY_WARNING; the map shows it too, scripts/remote.lua)
+ew.radius_visualisation_specification, aesa.radius_visualisation_specification = reach(600), reach(1500)
 
 data:extend({
   {type = "recipe-category", name = "bmp-workshop"},

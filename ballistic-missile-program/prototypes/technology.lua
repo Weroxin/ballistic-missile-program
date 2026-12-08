@@ -268,6 +268,8 @@ data:extend({
   {type = "tips-and-tricks-item", name = "bmp-targeting", category = "bmp", order = "a2", indent = 1,
     dependencies = {"bmp-overview"}, trigger = {type = "research", technology = FIRST}},
 })
+-- (the air-defense scene shoots down a barrage: with rocket artillery off the tip is text only)
+if not ROCKETS then data.raw["tips-and-tricks-item"]["bmp-air-defense"].simulation = nil end
 
 -- Custom technology icons (tools/sprites.py), wherever one has been rendered. Levelled techs share one.
 for name, t in pairs(data.raw.technology) do

@@ -8,6 +8,7 @@ local launching = require("scripts.launch")
 local round_key, truck_def, round_range = constants.round_key, constants.truck_def, constants.round_range
 local round_icons, MAX_RING, loaded = constants.round_icons, constants.MAX_RING, constants.loaded
 local missiles, STATION_RANGE, SENSOR_RADIUS = constants.missiles, constants.STATION_RANGE, constants.SENSOR_RADIUS
+local EARLY_WARNING, airdefense = constants.EARLY_WARNING, constants.airdefense
 local bearing, distance = geometry.bearing, geometry.distance
 local status_of = registry.status_of
 local launch = launching.launch
@@ -160,36 +161,77 @@ local function cone(en, r, sides)
   return segs
 end
 
--- Holding a radar, a ground station, a test sensor or a launcher shows what the force's early-warning radars hear
--- (600 / 1500 tiles), its ground stations record (launchers within 50 tiles) and its test sensors (impacts within 40),
--- on the ground and on the map. (One being placed shows its own: radius_visualisation_specification.)
-local COVERAGE = {["bmp-early-warning-radar"] = true, ["bmp-early-warning-aesa"] = true, ["bmp-ground-station"] = true,
-  ["bmp-test-sensor"] = true, ["bmp-launch-pad"] = true, ["bmp-heavy-launch-pad"] = true, ["bmp-icbm-silo"] = true}
-local function draw_coverage(player)
+-- Holding a radar shows what the force's early-warning radars hear (600 / 1500 tiles); holding a ground station, test
+-- sensor or launcher shows what its ground stations record (launchers within 50 tiles) and its test sensors (impacts
+-- within 40). Each layer alone, built or still ghosts, on the ground and on the map; pointing at one of them shows its
+-- own (`only`). The game tells
+-- a script nothing of where the cursor is, and on the zoomed-out map nothing can be pointed at, so one being placed
+-- shows its reach there once its ghost is down (in the world: radius_visualisation_specification).
+local COVERAGE = {["bmp-early-warning-radar"] = "ew", ["bmp-early-warning-aesa"] = "ew", ["bmp-ground-station"] = "telemetry",
+  ["bmp-test-sensor"] = "telemetry", ["bmp-launch-pad"] = "telemetry", ["bmp-heavy-launch-pad"] = "telemetry",
+  ["bmp-icbm-silo"] = "telemetry"}
+local LAYER = {ew = {"bmp-early-warning-radar", "bmp-early-warning-aesa"}, telemetry = {"bmp-ground-station", "bmp-test-sensor"}}
+local REACHES = {"bmp-early-warning-radar", "bmp-early-warning-aesa", "bmp-ground-station", "bmp-test-sensor"}
+local function reach_of(e)
+  local name = e.type == "entity-ghost" and e.ghost_name or e.name
+  return EARLY_WARNING[name] or name == "bmp-ground-station" and STATION_RANGE or name == "bmp-test-sensor"
+    and SENSOR_RADIUS or nil
+end
+local function coverage_color(e)
+  return EARLY_WARNING[e.type == "entity-ghost" and e.ghost_name or e.name] and {0.5, 0.15, 0.12, 0.5} or {0.17, 0.3, 0.42, 0.5}
+end
+local function draw_coverage(player, only, layer)
   local renders, si, force = {}, player.surface_index, player.force
+  if only then
+    for _, mode in pairs({"game", "chart"}) do
+      renders[#renders + 1] = rendering.draw_circle({color = coverage_color(only), radius = reach_of(only),
+        width = mode == "chart" and 48 or 6, target = only,
+        surface = only.surface, players = {player}, render_mode = mode})
+    end
+    storage.renders[player.index] = renders
+    return
+  end
   local function ring(e, r, color)
     for _, mode in pairs({"game", "chart"}) do
       renders[#renders + 1] = rendering.draw_circle({color = color, radius = r, width = mode == "chart" and 48 or 6,
         target = e, surface = e.surface, players = {player}, render_mode = mode})
     end
   end
-  for _, r in pairs(storage.ew) do
+  for _, r in pairs(layer == "ew" and storage.ew or {}) do
     if r.entity.valid and r.si == si and r.entity.force == force then ring(r.entity, r.range, {0.5, 0.15, 0.12, 0.5}) end
   end
-  for _, e in pairs(storage.filtered) do
+  for _, e in pairs(layer == "telemetry" and storage.filtered or {}) do
     if e.valid and e.surface_index == si and e.force == force then
       ring(e, e.name == "bmp-ground-station" and STATION_RANGE or SENSOR_RADIUS, {0.17, 0.3, 0.42, 0.5})
     end
   end
+  for _, g in pairs(player.surface.find_entities_filtered({ghost_name = LAYER[layer], force = force})) do
+    ring(g, reach_of(g), coverage_color(g))
+  end
   storage.renders[player.index] = renders
+end
+
+-- A radar, station or sensor (or its ghost) placed: the rings of everyone on its force holding one are drawn again.
+local function refresh_coverage(force)
+  for _, player in pairs(force.connected_players) do
+    local stack, ghost = player.cursor_stack, player.cursor_ghost
+    local held = stack and stack.valid_for_read and stack.name or ghost and (ghost.name.name or ghost.name)
+    if COVERAGE[held] then
+      clear_renders(player.index)
+      draw_coverage(player, nil, COVERAGE[held])
+    end
+  end
 end
 
 local function update_gui(player)
   if player.gui.left.bmp_remote then player.gui.left.bmp_remote.destroy() end
   storage.labels[player.index] = nil
   clear_renders(player.index)
-  local stack = player.cursor_stack
-  if stack and stack.valid_for_read and COVERAGE[stack.name] then return draw_coverage(player) end
+  local stack, ghost = player.cursor_stack, player.cursor_ghost
+  local held = stack and stack.valid_for_read and stack.name or ghost and (ghost.name.name or ghost.name)
+  if COVERAGE[held] then return draw_coverage(player, nil, COVERAGE[held]) end
+  local sel = player.selected
+  if not held and sel and sel.force == player.force and reach_of(sel) then return draw_coverage(player, sel) end
   if not (stack and stack.valid_for_read and stack.name == "bmp-missile-remote") then return end
 
   local st = player_state(player.index)
@@ -348,10 +390,109 @@ local function on_selected(e)
   refresh_remote_users()
 end
 
+-- Pointing at something else: a radar's, station's or sensor's reach (update_gui), unless the remote is in hand (its
+-- rings stay as they are).
+local function on_hover(e)
+  local player = game.get_player(e.player_index)
+  local stack = player and player.cursor_stack
+  if not player or stack and stack.valid_for_read and stack.name == "bmp-missile-remote" then return end
+  update_gui(player)
+end
+
+-- ===== Range layers =====
+-- Shortcut-bar toggles (prototypes/items.lua bmp-show-<layer>), each showing one kind of reach for everything of the
+-- player's force, on the map and in the world, while it is on: what the early-warning radars hear, how far each
+-- launcher's round reaches (a rocket truck's as its cone), what the ground stations and test sensors record, what each
+-- air-defense site defends. Redrawn every 5 s (refresh_layers), so new buildings and rounds show up.
+local LAYER_OF = {["bmp-show-ew"] = "ew", ["bmp-show-launchers"] = "launchers", ["bmp-show-telemetry"] = "telemetry",
+  ["bmp-show-air-defense"] = "air-defense"}
+local LAYER_COLOR = {ew = {0.5, 0.15, 0.12, 0.5}, launchers = {0.6, 0.42, 0.06, 0.6}, telemetry = {0.17, 0.3, 0.42, 0.5},
+  ["air-defense"] = {0.15, 0.42, 0.15, 0.5}}
+local function draw_layer(player, layer)
+  local objs, force, color = {}, player.force, LAYER_COLOR[layer]
+  local function each_mode(f) for _, mode in pairs({"game", "chart"}) do f(mode, mode == "chart" and 48 or 6) end end
+  local function ring(e, r, c)
+    each_mode(function(mode, width)
+      objs[#objs + 1] = rendering.draw_circle({color = c or color, radius = r, width = width, target = e,
+        surface = e.surface, players = {player}, render_mode = mode})
+    end)
+  end
+  if layer == "ew" then
+    for _, r in pairs(storage.ew) do
+      if r.entity.valid and r.entity.force == force then ring(r.entity, r.range) end
+    end
+  elseif layer == "telemetry" then
+    for _, e in pairs(storage.filtered) do
+      if e.valid and e.force == force then ring(e, e.name == "bmp-ground-station" and STATION_RANGE or SENSOR_RADIUS) end
+    end
+  elseif layer == "air-defense" then
+    for _, sites in pairs(storage.ad) do
+      for _, site in pairs(sites) do
+        local t = site.entity
+        if t.valid and t.force == force then ring(t, airdefense[site.name].radius) end
+      end
+    end
+  else
+    for _, p in pairs(storage.pads) do
+      local e = p.entity
+      local item, warhead
+      if e.valid and e.force == force then item, warhead = loaded(p) end
+      if item then
+        local min, max = round_range(item, warhead, force)
+        local a = p.ready and 1 or 0.5
+        local c = {color[1] * a, color[2] * a, color[3] * a, color[4] * a}
+        local def = truck_def(e.name)
+        local arc = def and def.rack and def.rack.arc < 180 and def.rack.arc or nil
+        if arc then
+          local en = {p = p, pos = e.position, min = min, max = max, arc = arc}
+          for _, r in ipairs({min, max}) do
+            for _, sg in ipairs(cone(en, r, r == max)) do
+              each_mode(function(mode, width)
+                objs[#objs + 1] = rendering.draw_line({color = c, width = width, from = sg[1], to = sg[2],
+                  surface = e.surface, players = {player}, render_mode = mode})
+              end)
+            end
+          end
+        else
+          ring(e, min, c)
+          if max <= MAX_RING then ring(e, max, c) end -- (an ICBM's reach is the whole map)
+        end
+      end
+    end
+  end
+  return objs
+end
+
+local function clear_layers(index)
+  for _, objs in pairs(storage.layers[index] or {}) do
+    for _, o in pairs(objs) do if o.valid then o.destroy() end end
+  end
+  storage.layers[index] = nil
+end
+-- Every layer a player has toggled on, drawn again.
+local function redraw_layers(player)
+  clear_layers(player.index)
+  local drawn = {}
+  for name, layer in pairs(LAYER_OF) do
+    if prototypes.shortcut[name] and player.is_shortcut_toggled(name) then drawn[layer] = draw_layer(player, layer) end
+  end
+  if next(drawn) then storage.layers[player.index] = drawn end
+end
+local function on_shortcut(e)
+  if not LAYER_OF[e.prototype_name] then return end
+  local player = game.get_player(e.player_index)
+  player.set_shortcut_toggled(e.prototype_name, not player.is_shortcut_toggled(e.prototype_name))
+  redraw_layers(player)
+end
+local function refresh_layers() -- (also brings back a returning player's layers, left on when they went)
+  for _, player in pairs(game.connected_players) do redraw_layers(player) end
+end
+
 -- A player leaving takes their rings and labels along.
 local function on_left(e)
   storage.labels[e.player_index] = nil
   clear_renders(e.player_index)
+  clear_layers(e.player_index)
 end
 
 -- Once a second: the labels of anyone holding the remote. (Launcher overlays: pad_tick.)
@@ -361,6 +502,8 @@ end
 
 return {
   strike = strike, can_target = can_target, update_gui = update_gui, refresh_remote_users = refresh_remote_users,
+  on_hover = on_hover, refresh_coverage = refresh_coverage, REACHES = REACHES, on_shortcut = on_shortcut,
+  refresh_layers = refresh_layers, redraw_layers = redraw_layers,
   on_round_chosen = on_round_chosen, on_alt_selected = on_alt_selected, on_selected = on_selected, on_left = on_left,
   update_all_labels = update_all_labels,
 }

@@ -7,8 +7,11 @@ local tint_all = turrets_and_batteries.tint_all
 -- Signal scanner: a radar tuned to the faint beacons of derelict bunkers. Each finished sector scan (~6 min),
 -- control.lua points it at the nearest one it hasn't found yet; it also charts a little around itself like a radar.
 local scanner = table.deepcopy(data.raw.radar.radar)
--- Derelicts lie only on Nauvis: the scanner stands only in Nauvis's air (1000 hPa; no other planet has it).
-scanner.surface_conditions = {{property = "pressure", min = 1000, max = 1000}}
+-- Derelicts lie only on Nauvis: the scanner stands only where the hidden bmp-derelicts property is set, which only
+-- Nauvis has (any other surface, a space platform or a script-made one, has the default 0).
+data:extend({{type = "surface-property", name = "bmp-derelicts", default_value = 0, hidden = true}})
+data.raw.planet.nauvis.surface_properties["bmp-derelicts"] = 1
+scanner.surface_conditions = {{property = "bmp-derelicts", min = 1}}
 scanner.name, scanner.icon, scanner.icons = "bmp-signal-scanner", nil, data.raw.item["bmp-signal-scanner"].icons
 scanner.minable = {mining_time = 0.5, result = "bmp-signal-scanner"}
 scanner.fast_replaceable_group, scanner.next_upgrade = nil, nil

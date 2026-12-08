@@ -109,12 +109,12 @@ local function register(entity)
     -- came through (up to a tick later) would otherwise lose it then.
     local reg = script.register_on_object_destroyed(entity) -- (the same number every time for the same station)
     local power = entity.surface.find_entity("bmp-telemetry-power", entity.position)
-    if power then
+    if not power then
+      power = entity.surface.create_entity({name = "bmp-telemetry-power", position = entity.position, force = entity.force})
+    elseif storage.power_of[reg] ~= power then -- (already its own when re-registered on a configuration change)
       for r, other in pairs(storage.power_of) do
         if other == power then storage.power_of[r] = nil end
       end
-    else
-      power = entity.surface.create_entity({name = "bmp-telemetry-power", position = entity.position, force = entity.force})
     end
     if power then storage.power_of[reg] = power end
   elseif entity.name == "bmp-re-workshop" then

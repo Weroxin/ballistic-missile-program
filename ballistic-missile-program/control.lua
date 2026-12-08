@@ -103,6 +103,7 @@ local function init_storage()
   storage.filtered = {}
   storage.shops = storage.shops or {}
   storage.ciws = storage.ciws or {}
+  storage.layers = storage.layers or {} -- (3.4.1: the range layers' render objects, by player)
   for _, surface in pairs(game.surfaces) do
     for _, e in pairs(surface.find_entities_filtered({name = TRACKED})) do
       if not storage.pads[e.unit_number] then register(e) end
@@ -223,7 +224,7 @@ remote.add_interface("bmp", {
   end,
   leak = function(unit_number)
     local p = storage.pads[unit_number]
-    if p and p.ready and p.entity.valid then pads.scrap_leaked(p) return true end
+    if p and p.ready and p.ready.fueled and p.entity.valid then pads.scrap_leaked(p) return true end
   end,
   release = function(unit_number) release(storage.pads[unit_number]) end,
   mark_site = function(force, surface, pos)
@@ -241,6 +242,7 @@ script.on_event({defines.events.on_player_cursor_stack_changed, defines.events.o
   defines.events.on_player_joined_game}, function(e)
   update_gui(game.get_player(e.player_index))
 end)
+script.on_event(defines.events.on_selected_entity_changed, remote_ui.on_hover)
 script.on_event(defines.events.on_gui_selection_state_changed, remote_ui.on_round_chosen)
 script.on_event(defines.events.on_player_alt_selected_area, remote_ui.on_alt_selected)
 script.on_event(defines.events.on_player_selected_area, remote_ui.on_selected)
@@ -250,27 +252,43 @@ script.on_event(defines.events.on_script_trigger_effect, impacts.on_trigger)
 local build_filter = {}
 for _, n in pairs(TRACKED) do build_filter[#build_filter + 1] = {filter = "name", name = n} end
 build_filter[#build_filter + 1] = {filter = "name", name = "bmp-blast-door"}
+-- (and the ghosts of radars, stations and sensors, whose reach the map shows to those placing more: remote.lua)
+local built_filter = table.deepcopy(build_filter)
+for _, n in pairs(remote_ui.REACHES) do built_filter[#built_filter + 1] = {filter = "ghost_name", name = n} end
 for _, ev in pairs({"on_built_entity", "on_robot_built_entity", "on_space_platform_built_entity",
   "script_raised_built", "script_raised_revive"}) do
   script.on_event(defines.events[ev], function(e)
-    if e.entity.name == "bmp-blast-door" then door_art.built(e.entity) else register(e.entity) end
-  end, build_filter)
+    local ent = e.entity
+    if ent.type == "entity-ghost" then return remote_ui.refresh_coverage(ent.force) end
+    if ent.name == "bmp-blast-door" then door_art.built(ent) else register(ent) end
+    if ent.valid and (constants.EARLY_WARNING[ent.name] or FILTERS[ent.name]) then remote_ui.refresh_coverage(ent.force) end
+  end, built_filter)
 end
 script.on_event(defines.events.on_player_rotated_entity, function(e) door_art.built(e.entity) end)
 
--- Cloned (map editor, LuaEntity.clone): tracked like a built one. A launcher keeps its round, heading and a deployed
--- truck's cargo and fuel; a deployed truck gets a hull of its own (the clone of the old one's goes).
+-- Cloned (map editor, LuaEntity.clone): tracked like a built one. A launcher keeps its round, heading, a deployed
+-- truck's cargo, fuel and burning fuel, and a hold after a leak; a deployed truck gets a hull of its own (the clone of
+-- the old one's goes). A stowed truck keeps the round and reload it carries.
 local clone_filter = table.deepcopy(build_filter)
-for _, truck in pairs(TRUCK_OF) do clone_filter[#clone_filter + 1] = {filter = "name", name = truck .. "-hull"} end
+for _, truck in pairs(TRUCK_OF) do
+  clone_filter[#clone_filter + 1] = {filter = "name", name = truck .. "-hull"}
+  clone_filter[#clone_filter + 1] = {filter = "name", name = truck}
+end
 script.on_event(defines.events.on_entity_cloned, function(e)
   local from, to = e.source, e.destination
   if to.name:find("%-hull$") then return to.destroy() end
   if to.name == "bmp-blast-door" then return door_art.built(to) end
+  local carried = storage.trucks[from.unit_number]
+  if carried and to.type == "car" then
+    storage.trucks[to.unit_number] = table.deepcopy(carried)
+    script.register_on_object_destroyed(to)
+    return
+  end
   register(to)
   local was, p = storage.pads[from.unit_number], storage.pads[to.unit_number]
   if not (was and p) then return end
-  p.ready, p.heading = table.deepcopy(was.ready), was.heading
-  if p.ready then to.disabled_by_script = true end
+  p.ready, p.heading, p.burning, p.leak_hold = table.deepcopy(was.ready), was.heading, table.deepcopy(was.burning), was.leak_hold
+  if p.ready or p.leak_hold then to.disabled_by_script = true end
   for _, stores in ipairs({storage.cargo, storage.fuel}) do
     local inv = stores[from.unit_number]
     if inv then
@@ -283,11 +301,20 @@ script.on_event(defines.events.on_entity_cloned, function(e)
 end, clone_filter)
 
 -- Teleported by another mod's script: radars and air-defense sites are registered where they stand now, and a
--- telemetry chest's power draw is made again at its new spot. (Launchers are read where they stand: nothing to do.)
+-- telemetry chest's power draw is made again at its new spot. A launcher looks for warhead inserters afresh, and a
+-- deployed truck's hull is made again where it stands.
 script.on_event(defines.events.script_raised_teleported, function(e)
   local ent = e.entity
   if ent.name == "bmp-blast-door" then return door_art.built(ent) end -- (its end posts for its new neighbours)
-  if storage.pads[ent.unit_number] then return end
+  local p = storage.pads[ent.unit_number]
+  if p then
+    p.box, p.ins, storage.remote_dirty = nil, nil, true
+    if p.hull then
+      drop_hull(p)
+      add_hull(p)
+    end
+    return
+  end
   for _, sites in pairs(storage.ad) do sites[ent.unit_number] = nil end
   storage.ew[ent.unit_number] = nil
   if FILTERS[ent.name] then
@@ -339,7 +366,11 @@ script.on_event(defines.events.on_gui_closed, registry.on_gui_closed)
 script.on_nth_tick(10, rocket_trucks.update_transitions)
 script.on_nth_tick(registry.SHOP_STEP, registry.shop_tick)
 script.on_event(defines.events.on_entity_died, impacts.on_died, impacts.death_filters)
-script.on_nth_tick(300, registry.refilter)
+script.on_nth_tick(300, function(e)
+  registry.refilter(e)
+  remote_ui.refresh_layers()
+end)
+script.on_event(defines.events.on_lua_shortcut, remote_ui.on_shortcut)
 script.on_nth_tick(600, function(e)
   early_warning.expire_tags(e)
   if pads.idle_leak(e) then remote_ui.refresh_remote_users() end
@@ -388,7 +419,15 @@ script.on_event(defines.events.on_forces_merging, function(e)
       local shot = ev.launch or ev
       own(shot, "attacker")
       own(shot, "defender")
+      if ev.report then own(ev.report, "force") end -- (a finished salvo's report, still to come)
     end
+  end
+  -- early-warning marks on enemy launchers, and signal-scanner marks, kept by force index
+  for _, t in pairs(storage.tags) do
+    if t.site and t.site.force == old.index then t.site.force = new.index end
+  end
+  for _, m in pairs(storage.marks) do
+    if m.force == old.index then m.force = new.index end
   end
 end)
 
