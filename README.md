@@ -5,7 +5,9 @@ missiles, fly them, tear them down and learn to build your own, from barrage roc
 MIRV-tipped ICBMs. Early missiles fail often, and every launch teaches you something. The enemy can see you coming:
 radars hear launches, and flak, point defense and interceptor batteries shoot down what comes in.
 
-**Discord:** https://discord.gg/X6cdTcU25R
+**Mod portal:** [Ballistic Missile Program](https://mods.factorio.com/mod/ballistic-missile-program) ·
+[explosion graphics](https://mods.factorio.com/mod/ballistic-missile-program-fx) · **Discord:** https://discord.gg/X6cdTcU25R ·
+**Downloads:** [releases](https://github.com/Weroxin/ballistic-missile-program/releases)
 
 ## Trailer
 
@@ -15,15 +17,16 @@ https://github.com/user-attachments/assets/418af1e9-6bc6-415e-94d8-cceddc5235fe
 
 | Folder | Mod | What it is |
 |---|---|---|
-| [`ballistic-missile-program/`](ballistic-missile-program) | Ballistic Missile Program | The mod: all code, buildings, missiles, sounds |
-| [`ballistic-missile-program-fx/`](ballistic-missile-program-fx) | Ballistic Missile Program: explosion graphics | The explosion sheets, kept separate because together the two are over the mod portal's size limit. It does nothing by itself. |
+| [`ballistic-missile-program/`](ballistic-missile-program) | [Ballistic Missile Program](https://mods.factorio.com/mod/ballistic-missile-program) | The mod: all code, buildings, missiles, sounds |
+| [`ballistic-missile-program-fx/`](ballistic-missile-program-fx) | [Ballistic Missile Program: explosion graphics](https://mods.factorio.com/mod/ballistic-missile-program-fx) | The explosion sheets, kept separate because together the two are over the mod portal's size limit. It does nothing by itself. |
 
 The main mod requires the explosion graphics mod. Each folder is exactly what ships to players.
 
 ## Installing
 
-- **In game:** open Mods, search for *Ballistic Missile Program* and install it. The explosion graphics mod comes with
-  it automatically.
+- **In game:** open Mods, search for *Ballistic Missile Program* and install it (or get it from the
+  [mod portal](https://mods.factorio.com/mod/ballistic-missile-program)). The explosion graphics mod comes with it
+  automatically.
 - **By hand:** copy both folders into your Factorio `mods` folder (on Windows `%APPDATA%\Factorio\mods`).
 
 Requires Factorio 2.1.20 or newer and the Space Age expansion.
@@ -35,8 +38,10 @@ Requires Factorio 2.1.20 or newer and the Space Age expansion.
 - Warheads you fill in a warhead plant: high explosive from 250 kg to 5 t, incendiary and fragmentation clusters,
   kinetic penetrators, and a MIRV bus.
 - Reliability you research from flight telemetry. Failures teach you more than successes.
-- Early-warning radars, launch and incoming alerts with an air raid siren.
+- Early-warning radars, launch and incoming alerts with an air raid siren, and counter-battery strikes on the launchers
+  they mark.
 - Air defense: flak, point defense and five interceptor batteries, each with its kill chance per threat.
+- Range layers in the shortcut bar: radar coverage, launcher reach, telemetry and air-defense coverage on the map.
 - Blast walls and doors, cook-off of warhead stores, and insensitive munitions research.
 - In-game tips and tricks with live simulations.
 
