@@ -1,4 +1,19 @@
 ---------------------------------------------------------------------------------------------------
+Version: 3.4.3
+Date: 2026-12-09
+  Bugfixes:
+    - Deployed trucks have one selectable, damageable body on their heading.
+    - Truck swaps check the whole footprint and leave room for both occupants.
+    - Truck wrecks follow the truck heading and have 64 views.
+
+---------------------------------------------------------------------------------------------------
+Version: 3.4.2
+Date: 2026-12-09
+  Bugfixes:
+    - Deploying a rocket truck moves its driver and passenger clear of the launcher.
+    - Deployed rocket trucks leave the same wrecks as their stowed versions.
+
+---------------------------------------------------------------------------------------------------
 Version: 3.4.1
 Date: 2026-12-08
   Features:

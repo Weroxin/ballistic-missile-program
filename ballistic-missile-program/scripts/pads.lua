@@ -17,7 +17,7 @@ local sprite, tiles, round_look = flights.sprite, flights.tiles, flights.round_l
 local schedule = AD.schedule
 local finish_prep, update_overlay, leak = registry.finish_prep, registry.update_overlay, registry.leak
 local draw_truck, feed_from_cargo = rocket_trucks.draw_truck, rocket_trucks.feed_from_cargo
-local drop_hull, clear_truck_stores = rocket_trucks.drop_hull, rocket_trucks.clear_truck_stores
+local clear_truck_stores = rocket_trucks.clear_truck_stores
 
 -- ===== Missiles on their launchers =====
 -- Every round has its own sprite, nose up, with its warhead's paint on the nose (prototypes/sprites.lua). The same
@@ -207,11 +207,12 @@ end
 -- belt). (The inserters around it are looked up once a second, p.ins.) A filter with no quality, or a quality with
 -- no comparison, takes better warheads too: only an explicit comparison (such as "= normal") holds them back.
 local function warhead_from_inserters(p, e, item, tick)
-  local b = p.box or e.selection_box
-  p.box = b
   if not p.ins or tick >= p.ins_at then
+    local box = e.prototype.selection_box
+    local reach = math.max(box.right_bottom.x, box.right_bottom.y) + 4
+    local pos = e.position
     p.ins, p.ins_at = e.surface.find_entities_filtered({type = "inserter", force = e.force,
-      area = {{b.left_top.x - 3, b.left_top.y - 3}, {b.right_bottom.x + 3, b.right_bottom.y + 3}}}), tick + 60
+      area = {{pos.x - reach, pos.y - reach}, {pos.x + reach, pos.y + reach}}}), tick + 60
   end
   local function accepts(ins, stack)
     if not (warheads[stack.name] and fits(item, stack.name)) then return false end
@@ -235,9 +236,8 @@ local function warhead_from_inserters(p, e, item, tick)
     local st = defines.entity_status
     local usable = status == st.working or status == st.normal or status == st.waiting_for_source_items
       or status == st.waiting_for_space_in_destination or status == st.low_power
-    local d = usable and ins.active and (not ins.prototype.electric_energy_source_prototype or ins.energy > 0)
-      and ins.drop_position
-    if d and d.x >= b.left_top.x and d.x <= b.right_bottom.x and d.y >= b.left_top.y and d.y <= b.right_bottom.y then
+    if usable and ins.active and (not ins.prototype.electric_energy_source_prototype or ins.energy > 0)
+      and (ins.drop_target == e or e.surface.find_entity(e.name, ins.drop_position) == e) then
       local function fit(stack)
         if stack.valid_for_read and accepts(ins, stack)
           and e.get_module_inventory().insert({name = stack.name, count = 1, quality = stack.quality.name}) > 0 then
@@ -290,7 +290,7 @@ local function prep(p, e, unit, tick)
 end
 
 -- Each launcher is looked after every 10 ticks, a tenth of them each tick (storage.pad_ticks by unit_number % 10):
--- prep, its pose, the hull's health, and once a second (unit_number % 60) its alt-mode overlay.
+-- prep, its pose, and once a second its alt-mode overlay.
 -- Returns true when the remote's users should see a change (control.lua refreshes them).
 local function pad_tick(tick)
   local bucket, changed = storage.pad_ticks[tick % 10], false
@@ -299,20 +299,21 @@ local function pad_tick(tick)
     local e = p and p.entity
     if not p then
       bucket[unit] = nil
-    elseif not e.valid then -- destroyed (mining is handled when it happens): its hull and what it held go with it
-      drop_hull(p)
+    elseif not e.valid then -- Mining handles the inventory before the entity disappears.
       clear_truck_stores(unit)
       storage.pads[unit], bucket[unit], changed = nil, nil, true -- (the remote's rings and labels lose it)
     else
+      if p.heading then
+        local pos = e.position
+        if p.position and (pos.x ~= p.position.x or pos.y ~= p.position.y) then
+          rocket_trucks.check_position(e, p.position, e.surface)
+          p.ins, storage.remote_dirty = nil, true
+          pos = e.position
+        end
+        p.position = pos
+      end
       if not p.ready and not p.launching and not storage.transitions[unit] and prep(p, e, unit, tick) then changed = true end
       show(p)
-      if p.hull and not p.hull.valid then
-        drop_hull(p)
-        e.destructible = true
-      elseif p.hull and p.hull.health ~= e.health then -- a repair to either counts for both
-        local h = math.max(p.hull.health, e.health)
-        p.hull.health, e.health = h, h
-      end
       if tick % 60 == unit % 60 then update_overlay(p) end
     end
   end

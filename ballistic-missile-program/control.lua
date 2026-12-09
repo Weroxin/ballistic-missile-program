@@ -23,9 +23,9 @@ local detects, clear_marks = early_warning.detects, early_warning.clear_marks
 local prep_flight = flights.prep_flight
 local schedule, launch_interceptor, resolve, ad_gui = AD.schedule, AD.launch_interceptor, AD.resolve, AD.ad_gui
 local register = registry.register
-local snap_heading, add_hull, truck_gui = rocket_trucks.snap_heading, rocket_trucks.add_hull, rocket_trucks.truck_gui
+local truck_gui = rocket_trucks.truck_gui
 local start_transition, fuel_from_hand = rocket_trucks.start_transition, rocket_trucks.fuel_from_hand
-local drop_hull, clear_truck_stores = rocket_trucks.drop_hull, rocket_trucks.clear_truck_stores
+local clear_truck_stores = rocket_trucks.clear_truck_stores
 local clear_vis, finish_salvo = pads.clear_vis, pads.finish_salvo
 local strike, update_gui = remote_ui.strike, remote_ui.update_gui
 local AIR_DEFENSE, FILTERS = constants.AIR_DEFENSE, constants.FILTERS
@@ -112,20 +112,17 @@ local function init_storage()
   for _, st in pairs(storage.players) do st.pads = st.pads or {} end
   storage.found = storage.found or {}
   storage.marks = storage.marks or {}
-  storage.hulls = storage.hulls or {}
+  local migrating_hulls = storage.hulls ~= nil
+  storage.hulls = nil
   storage.fuel = storage.fuel or {}
   for _, p in pairs(storage.pads) do
     if p.entity.valid and TRUCK_OF[p.name] then
-      -- deployed before v2.21: on the nearest heading its sheet has, so the erector and hull match the body
-      local h = p.heading and snap_heading(p.name, p.heading)
-      if h and h ~= p.heading then
-        p.heading = h
+      if migrating_hulls or p.hull_unit or p.heading ~= p.entity.direction / 16 then
+        rocket_trucks.migrate_launcher(p)
         if p.rack then p.rack.off = nil end
-        if p.rackobj and p.rackobj.valid then p.rackobj.destroy() end -- redrawn where the rack now sits
-        if p.hull and p.hull.valid then p.hull.orientation = h end
+        if p.rackobj and p.rackobj.valid then p.rackobj.destroy() end
         clear_vis(p)
       end
-      if not (p.hull and p.hull.valid) then add_hull(p) end -- deployed before hulls existed
       if p.rackobj and p.rackobj.valid then p.rackobj.render_layer = L_UNDER end -- (v2.21: over the body)
       for _, key in ipairs({"body", "deploy_art", "ground_shadow"}) do
         if p[key] and p[key].valid then p[key].destroy() end
@@ -260,6 +257,7 @@ for _, ev in pairs({"on_built_entity", "on_robot_built_entity", "on_space_platfo
   script.on_event(defines.events[ev], function(e)
     local ent = e.entity
     if ent.type == "entity-ghost" then return remote_ui.refresh_coverage(ent.force) end
+    if TRUCK_OF[ent.name] and not storage.pads[ent.unit_number] then rocket_trucks.check_position(ent) end
     if ent.name == "bmp-blast-door" then door_art.built(ent) else register(ent) end
     if ent.valid and (constants.EARLY_WARNING[ent.name] or FILTERS[ent.name]) then remote_ui.refresh_coverage(ent.force) end
   end, built_filter)
@@ -267,16 +265,17 @@ end
 script.on_event(defines.events.on_player_rotated_entity, function(e) door_art.built(e.entity) end)
 
 -- Cloned (map editor, LuaEntity.clone): tracked like a built one. A launcher keeps its round, heading, a deployed
--- truck's cargo, fuel and burning fuel, and a hold after a leak; a deployed truck gets a hull of its own (the clone of
--- the old one's goes). A stowed truck keeps the round and reload it carries.
+-- truck's cargo, fuel and burning fuel, and a hold after a leak. A stowed truck keeps its loaded round.
 local clone_filter = table.deepcopy(build_filter)
 for _, truck in pairs(TRUCK_OF) do
-  clone_filter[#clone_filter + 1] = {filter = "name", name = truck .. "-hull"}
   clone_filter[#clone_filter + 1] = {filter = "name", name = truck}
 end
 script.on_event(defines.events.on_entity_cloned, function(e)
   local from, to = e.source, e.destination
-  if to.name:find("%-hull$") then return to.destroy() end
+  if (TRUCK_OF[to.name] or constants.trucks[to.name]) and not rocket_trucks.footprint_clear(to, to.name, to.orientation) then
+    to.destroy()
+    return
+  end
   if to.name == "bmp-blast-door" then return door_art.built(to) end
   local carried = storage.trucks[from.unit_number]
   if carried and to.type == "car" then
@@ -287,7 +286,7 @@ script.on_event(defines.events.on_entity_cloned, function(e)
   register(to)
   local was, p = storage.pads[from.unit_number], storage.pads[to.unit_number]
   if not (was and p) then return end
-  p.ready, p.heading, p.burning, p.leak_hold = table.deepcopy(was.ready), was.heading, table.deepcopy(was.burning), was.leak_hold
+  p.ready, p.burning, p.leak_hold = table.deepcopy(was.ready), table.deepcopy(was.burning), was.leak_hold
   if p.ready or p.leak_hold then to.disabled_by_script = true end
   for _, stores in ipairs({storage.cargo, storage.fuel}) do
     local inv = stores[from.unit_number]
@@ -297,22 +296,20 @@ script.on_event(defines.events.on_entity_cloned, function(e)
       stores[to.unit_number] = copy
     end
   end
-  if TRUCK_OF[to.name] then add_hull(p) end
 end, clone_filter)
 
 -- Teleported by another mod's script: radars and air-defense sites are registered where they stand now, and a
--- telemetry chest's power draw is made again at its new spot. A launcher looks for warhead inserters afresh, and a
--- deployed truck's hull is made again where it stands.
+-- telemetry chest's power draw is made again at its new spot. A launcher looks for inserters afresh.
 script.on_event(defines.events.script_raised_teleported, function(e)
   local ent = e.entity
+  if TRUCK_OF[ent.name] or constants.trucks[ent.name] then
+    rocket_trucks.check_position(ent, e.old_position, game.get_surface(e.old_surface_index))
+  end
   if ent.name == "bmp-blast-door" then return door_art.built(ent) end -- (its end posts for its new neighbours)
   local p = storage.pads[ent.unit_number]
   if p then
-    p.box, p.ins, storage.remote_dirty = nil, nil, true
-    if p.hull then
-      drop_hull(p)
-      add_hull(p)
-    end
+    if p.heading then p.position = ent.position end
+    p.ins, storage.remote_dirty = nil, true
     return
   end
   for _, sites in pairs(storage.ad) do sites[ent.unit_number] = nil end
@@ -324,7 +321,7 @@ script.on_event(defines.events.script_raised_teleported, function(e)
     storage.power_of[reg] = nil
   end
   register(ent)
-end, build_filter)
+end, clone_filter)
 
 for _, ev in pairs({"on_pre_player_mined_item", "on_robot_pre_mined", "on_space_platform_pre_mined"}) do
   script.on_event(defines.events[ev], rocket_trucks.on_pre_mined, MINED)
@@ -335,11 +332,6 @@ end
 
 script.on_event(defines.events.on_gui_opened, function(e)
   local player = game.get_player(e.player_index)
-  local launcher = e.entity and storage.hulls[e.entity.unit_number]
-  if launcher then -- a deployed truck's body opens its launcher
-    if launcher.valid then player.opened = launcher end
-    return
-  end
   if e.entity then release(storage.pads[e.entity.unit_number]) end
   truck_gui(player, e.entity)
   ad_gui(player, e.entity)
@@ -452,7 +444,6 @@ script.on_event(defines.events.on_surface_deleted, function(e)
   end
   for unit, p in pairs(storage.pads) do
     if not p.entity.valid then
-      drop_hull(p)
       clear_truck_stores(unit)
       storage.pads[unit], storage.pad_ticks[unit % 10][unit] = nil, nil
     end

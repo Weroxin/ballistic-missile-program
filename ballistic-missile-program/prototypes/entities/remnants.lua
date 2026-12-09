@@ -55,7 +55,9 @@ end
 use_remnant(bwall, "wall-remnants", 4)
 use_remnant(bdoor, "gate-remnants", 3)
 for name, truck in pairs(require("trucks")) do
-  use_remnant(data.raw.car[name], truck.long >= 5 and "tank-remnants" or "car-remnants")
+  local car = data.raw.car[name]
+  use_remnant(car, truck.long >= 5 and "tank-remnants" or "car-remnants")
+  data.raw["assembling-machine"][truck.launcher].corpse = car.corpse
 end
 
 return {

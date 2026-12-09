@@ -1,5 +1,3 @@
--- What a blast does where it lands: the blast walls' shield, a deployed truck's hull passing hits on to its
--- launcher, the explosion's sprites, sound, wreck and sensor telemetry, and warheads cooking off.
 local constants = require("scripts.constants")
 local flights = require("scripts.flights")
 local rocket_trucks = require("scripts.trucks")
@@ -8,7 +6,7 @@ local SENSOR_RADIUS, powered, give = constants.SENSOR_RADIUS, constants.powered,
 local warheads, missiles, LAUNCHERS = constants.warheads, constants.missiles, constants.LAUNCHERS
 local round_of, stacks_of = constants.round_of, constants.stacks_of
 local hear = flights.hear
-local drop_hull, clear_truck_stores = rocket_trucks.drop_hull, rocket_trucks.clear_truck_stores
+local clear_truck_stores = rocket_trucks.clear_truck_stores
 
 local TAKES = {} -- how many takes each blast (kind, class) has: prototypes don't change during a game
 
@@ -51,11 +49,8 @@ local function shield(surface, pos, charge)
   end
 end
 
--- One damage handler for both: the shield, and a deployed truck's hull passing what hits it on to its launcher (the
--- launcher itself is out of reach of damage: add_hull below).
 -- Simplification: everything that hits a shielded entity this tick is shielded, even a second blast from its open side
 local DAMAGED = {{filter = "damage-type", type = "explosion"}, {filter = "damage-type", type = "physical"}}
-for name in pairs(trucks) do DAMAGED[#DAMAGED + 1] = {filter = "name", name = name .. "-hull"} end
 local function on_damaged(ev)
   local e, amount = ev.entity, ev.final_damage_amount
   local u = e.unit_number
@@ -68,18 +63,6 @@ local function on_damaged(ev)
     h = h - amount
     shielded[u] = h
     if h > 0 then e.health = h end -- (even from 0: the game lets a handler keep it alive)
-  end
-  local launcher = u and storage.hulls[u]
-  if launcher and launcher.valid then
-    if launcher.health > amount then
-      launcher.health = launcher.health - amount
-      e.health = launcher.health
-    else
-      launcher.destructible = true
-      local p = storage.pads[launcher.unit_number]
-      launcher.die(ev.force, ev.cause)
-      drop_hull(p)
-    end
   end
 end
 
@@ -195,7 +178,6 @@ local function on_died(ev)
     end
   end
   if LAUNCHERS[e.name] then
-    drop_hull(storage.pads[e.unit_number])
     for _, stack in stacks_of(storage.cargo[e.unit_number]) do add(stack.name, stack.count) end
     clear_truck_stores(e.unit_number)
     for _, salvo in ipairs(storage.salvos) do

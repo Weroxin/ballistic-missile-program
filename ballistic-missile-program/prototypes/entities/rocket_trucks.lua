@@ -1,4 +1,4 @@
--- Rocket trucks: each a drivable car, its deployed launcher, and the invisible hull standing in for its deployed body.
+-- Each truck has a drivable car and a stationary launcher.
 local common = require("prototypes.entities.common")
 local buildings = require("prototypes.entities.buildings")
 local takes, missiles, machine = common.takes, common.missiles, common.machine
@@ -79,26 +79,17 @@ for name, t in pairs(require("trucks")) do
   launcher.crafting_speed, launcher.module_slots, launcher.allowed_effects = 1, 0, {}
   if t.fires then warhead_slot(launcher) end -- the missile truck fits a warhead to domestic bodies too
   launcher.fixed_recipe, launcher.fluid_boxes = #rounds == 1 and rounds[1] or nil, nil
-  launcher.collision_box, launcher.selection_box = {{-0.9, -0.9}, {0.9, 0.9}}, {{-1, -1}, {1, 1}}
-  -- Deployed where the truck stood, not snapped to the tile grid (the truck jumped up to 0.7 tiles when deployed).
+  local half = t.long * 0.46
+  launcher.collision_box = {{-0.85, -half}, {0.85, half}}
+  launcher.selection_box = {{-0.95, -half - 0.1}, {0.95, half + 0.1}}
+  launcher.placeable_by = {item = name, count = 1}
+  launcher.is_military_target = true
   table.insert(launcher.flags, "placeable-off-grid")
-  launcher.max_health, launcher.corpse, launcher.dying_explosion = t.health, "car-remnants", "car-explosion"
+  table.insert(launcher.flags, "building-direction-16-way")
+  launcher.max_health, launcher.dying_explosion = t.health, "car-explosion"
   launcher.resistances = table.deepcopy(truck.resistances)
 
-  -- Deployed, the launcher (a building) can't turn its box with the truck, so an invisible vehicle on the truck's
-  -- heading stands in for its body: it blocks like the truck and is what you point at (control.lua passes clicks
-  -- and damage on to the launcher and keeps their health in step).
-  local hull = table.deepcopy(truck)
-  hull.name, hull.localised_name = name .. "-hull", {"entity-name." .. name}
-  hull.hidden, hull.minable, hull.allow_passengers, hull.inventory_size = true, nil, false, 0
-  hull.flags = {"placeable-off-grid", "not-on-map", "not-blueprintable", "not-deconstructable", "not-flammable", "no-copy-paste"}
-  hull.animation = {filename = "__core__/graphics/empty.png", width = 1, height = 1, direction_count = 1}
-  hull.turret_animation, hull.light_animation, hull.light, hull.working_sound = nil, nil, nil, nil
-  hull.selection_priority = 40 -- the launcher's own box in the middle wins
-  local half = t.long * 0.46
-  hull.collision_box, hull.selection_box = {{-0.85, -half}, {0.85, half}}, {{-0.95, -half - 0.1}, {0.95, half + 0.1}}
-
-  data:extend({{type = "recipe-category", name = t.launcher}, truck, launcher, hull})
+  data:extend({{type = "recipe-category", name = t.launcher}, truck, launcher})
 end
 
 return {

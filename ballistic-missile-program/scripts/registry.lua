@@ -64,6 +64,7 @@ local function update_overlay(p)
     if o then for _, obj in pairs({o.text, o.bg, o.bar}) do if obj.valid then obj.destroy() end end end
     local half = (e.selection_box.right_bottom.x - e.selection_box.left_top.x) / 2 - 0.2
     local top = e.selection_box.left_top.y - e.position.y
+    if constants.TRUCK_OF[e.name] then half, top = 1.1, -1.3 end
     local common = {surface = e.surface, forces = {e.force}, only_in_alt_mode = true}
     local function with(t) for k, v in pairs(common) do t[k] = v end return t end
     o = {
@@ -80,6 +81,10 @@ local function update_overlay(p)
   -- Only what changed is written: the round and status text, the bar's length and colour.
   local item, warhead = loaded(p)
   local icons, status = item and round_icons(item, warhead) or "", status_of(p)
+  if constants.TRUCK_OF[e.name] and not (p.burning and p.burning.left > 0) then
+    local fuel = storage.fuel and storage.fuel[e.unit_number]
+    if not fuel or fuel.is_empty() then icons = "[img=utility/fuel_icon]" .. icons end
+  end
   local key = icons .. "|" .. table.concat(status, "|")
   if o.key ~= key then o.text.text, o.key = {"", icons, " ", status}, key end
   local hold = hold_status(p)
@@ -98,7 +103,11 @@ local function register(entity)
   if not (entity and entity.valid) then return end
   if LAUNCHERS[entity.name] then
     local unit = entity.unit_number
+    if storage.pads[unit] then return end
     storage.pads[unit] = {entity = entity, name = entity.name, finished = entity.products_finished}
+    if constants.TRUCK_OF[entity.name] then
+      storage.pads[unit].heading, storage.pads[unit].position = entity.direction / 16, entity.position
+    end
     storage.pad_ticks[unit % 10][unit] = true -- its share of the 10-tick round (pad_tick)
     update_overlay(storage.pads[unit])
   elseif FILTERS[entity.name] then

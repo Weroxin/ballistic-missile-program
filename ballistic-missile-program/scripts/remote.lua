@@ -22,7 +22,7 @@ end
 local function pads_for(surface, force, linked)
   local pads = {}
   for k, p in pairs(storage.pads) do
-    local e = p.entity -- (a dead one is pruned by pad_tick, which drops its hull too)
+    local e = p.entity -- Dead launchers are pruned by pad_tick.
     if e.valid and e.surface == surface and e.force == force and (not next(linked or {}) or linked[k]) then
       pads[#pads + 1] = p
     end

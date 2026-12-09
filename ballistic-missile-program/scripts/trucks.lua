@@ -1,4 +1,4 @@
--- Rocket trucks: the deployed truck's body and rack, aim and recoil, its hull, deploy and stow, the cargo and fuel
+-- Rocket trucks: the deployed truck's body and rack, aim and recoil, deploy and stow, the cargo and fuel
 -- it keeps while deployed, its panel, and what mining one gives back.
 local constants = require("scripts.constants")
 local geometry = require("scripts.geometry")
@@ -20,13 +20,6 @@ local finish_prep, register = registry.finish_prep, registry.register
 -- Quake's rocket has gone. p.rack is its pose now; it steps toward p.aim (a salvo's bearing and elevation) or back
 -- to rest.
 local function compass(o, n) return math.floor(o * n + 0.5) % n end
--- Deployment retains its 32 gameplay headings. A driving car can draw intermediate headings.
-local function snap_heading(launcher, heading)
-  local B = SPR[launcher]
-  if not B then return heading end
-  local headings = B.overlay and math.min(32, B.direction_count) or B.direction_count
-  return compass(heading, headings) / headings
-end
 local function rack_sheet(e) return SPR[(e.name:gsub("%-launcher$", "-rack"))] end
 local TRAVERSE, ELEVATE = 20, 30 -- ticks a step of the rack: one compass direction, one elevation
 
@@ -153,25 +146,48 @@ local function kick(p)
   p.kicked = true
 end
 
-local function drop_hull(p)
-  if p and p.hull_unit then
-    storage.hulls[p.hull_unit] = nil
-    if p.hull.valid then p.hull.destroy() end
-    p.hull, p.hull_unit = nil, nil
+-- A swap can ignore the entity being replaced, but must include the corners at the new heading.
+local function footprint_clear(source, name, heading, pos, surface)
+  pos, surface = pos or source.position, surface or source.surface
+  local proto = prototypes.entity[name]
+  local box, mask = proto.collision_box, proto.collision_mask.layers
+  local area = {left_top = {pos.x + box.left_top.x, pos.y + box.left_top.y},
+    right_bottom = {pos.x + box.right_bottom.x, pos.y + box.right_bottom.y}, orientation = heading}
+  if surface.count_tiles_filtered({area = area, collision_mask = mask, limit = 1}) > 0 then return false end
+  for _, e in pairs(surface.find_entities_filtered({area = area, collision_mask = mask})) do
+    if e ~= source then return false end
   end
-end
-
--- A deployed truck's body: an invisible vehicle on its heading (prototype <truck>-hull) that blocks like the truck
--- and is what the player points at. The launcher itself is out of reach of damage: hits on the hull are its.
-local function add_hull(p)
-  local e = p.entity
-  local hull = e.surface.create_entity({name = TRUCK_OF[e.name] .. "-hull", position = e.position, force = e.force, quality = e.quality})
-  if not (hull and hull.valid) then return false end
-  hull.orientation, hull.health, e.destructible = p.heading or 0.25, e.health, false
-  p.hull, p.hull_unit, storage.hulls[hull.unit_number] = hull, hull.unit_number, e
   return true
 end
--- (hits on a hull: impacts.lua's on_entity_damaged handler, with the blast walls' shield)
+
+local function check_position(e, old_position, old_surface)
+  local heading = trucks[e.name] and e.orientation or e.direction / 16
+  if footprint_clear(e, e.name, heading) then return end
+  if old_position and old_surface and footprint_clear(e, e.name, heading, old_position, old_surface)
+    and e.teleport(old_position, old_surface ~= e.surface and old_surface or nil) then return end
+  local surface, centre = e.surface, e.position
+  for r = 1, 64 do
+    for i = -r, r - 1 do
+      for _, off in ipairs({{i, -r}, {r, i}, {-i, r}, {-r, -i}}) do
+        local pos = {x = centre.x + off[1], y = centre.y + off[2]}
+        if footprint_clear(e, e.name, heading, pos) and e.teleport(pos) then return end
+      end
+    end
+  end
+  error("No clear space for " .. e.name .. " near " .. serpent.line(centre))
+end
+
+local function migrate_launcher(p)
+  local e = p.entity
+  p.hull, p.hull_unit, p.ins, p.box = nil, nil, nil, nil
+  e.destructible = true
+  local dir = compass(p.heading or 0.25, 16)
+  if footprint_clear(e, e.name, dir / 16) then e.direction = dir end
+  -- Existing rectangular assemblers can keep their native direction. Preserve their inventory, wiring and unit number.
+  p.heading = e.direction / 16
+  check_position(e)
+  p.position = e.position
+end
 
 local function clear_truck_stores(unit)
   if storage.cargo[unit] then storage.cargo[unit].destroy() end
@@ -221,7 +237,6 @@ local function on_mined(e)
     end
   end
   clear_truck_stores(unit)
-  drop_hull(storage.pads[unit])
   storage.trucks[unit], storage.transitions[unit] = nil, nil
 end
 
@@ -230,31 +245,35 @@ end
 local function complete_deploy(truck)
   local surface, pos, force, quality = truck.surface, truck.position, truck.force, truck.quality
   local unit, name = truck.unit_number, trucks[truck.name].launcher
-  local heading = snap_heading(name, truck.orientation)
-  -- Check both new footprints while ignoring the truck being replaced.
-  local function clear(proto, orientation)
-    local box, mask = proto.collision_box, proto.collision_mask.layers
-    local area = {left_top = {pos.x + box.left_top.x, pos.y + box.left_top.y},
-      right_bottom = {pos.x + box.right_bottom.x, pos.y + box.right_bottom.y}, orientation = orientation}
-    if surface.count_tiles_filtered({area = area, collision_mask = mask, limit = 1}) > 0 then return false end
-    for _, e in pairs(surface.find_entities_filtered({area = area, collision_mask = mask})) do
-      if e ~= truck then return false end
-    end
-    return true
-  end
-  if not clear(prototypes.entity[name], 0) or not clear(prototypes.entity[truck.name .. "-hull"], heading) then return end
+  local dir = compass(truck.orientation, 16)
+  if not footprint_clear(truck, name, dir / 16) then return end
   local state, health = storage.trucks[unit], truck.get_health_ratio()
   local launcher = surface.create_entity({name = name, position = pos, force = force, quality = quality,
-    recipe = state and state.recipe, raise_built = true})
+    recipe = state and state.recipe, direction = dir})
   if not (launcher and launcher.valid) then return end
-  local p = storage.pads[launcher.unit_number]
-  if not (truck.valid and p) then launcher.destroy() return end
+  local driver, passenger = truck.get_driver(), truck.get_passenger()
+  if driver then truck.set_driver(nil) end
+  if passenger then truck.set_passenger(nil) end
+  local function leave(occupant)
+    if not occupant then return true end
+    local character = occupant
+    if occupant.object_name == "LuaPlayer" then character = occupant.character end
+    if not character then return true end
+    local exit = surface.find_non_colliding_position(character.name, pos, 16, 0.25)
+    return exit and character.teleport(exit)
+  end
+  if not (leave(driver) and leave(passenger)) then
+    launcher.destroy()
+    if driver then truck.set_driver(driver) end
+    if passenger then truck.set_passenger(passenger) end
+    return
+  end
   if state and state.recipe and state.recipe_quality ~= "normal" then
     launcher.set_recipe(state.recipe, state.recipe_quality)
   end
   launcher.health = launcher.max_health * health
-  p.heading = heading
-  if not add_hull(p) then launcher.destroy() return end
+  register(launcher)
+  local p = storage.pads[launcher.unit_number]
   local trunk, tank = truck.get_inventory(defines.inventory.car_trunk), truck.get_inventory(defines.inventory.fuel)
   local cargo, fuel = game.create_inventory(#trunk), game.create_inventory(#tank)
   for i, stack in stacks_of(trunk) do
@@ -271,10 +290,10 @@ local function complete_deploy(truck)
     p.burning = {name = now.name.name or now.name, quality = now.quality.name or now.quality,
       left = burner.remaining_burning_fuel}
   end
-  if truck.get_driver() then truck.set_driver(nil) end
-  if truck.get_passenger() then truck.set_passenger(nil) end
   storage.trucks[unit] = nil
   truck.destroy()
+  script.raise_script_built({entity = launcher})
+  if not launcher.valid then return end
   return launcher, p
 end
 
@@ -283,7 +302,8 @@ local function complete_stow(launcher)
   local p, name = storage.pads[unit], TRUCK_OF[launcher.name]
   -- (its build event is raised once the swap is done: another mod's handler could otherwise remove the launcher
   -- half way through)
-  local truck = surface.create_entity({name = name, position = pos, force = launcher.force, quality = launcher.quality})
+  local truck = footprint_clear(launcher, name, p.heading) and
+    surface.create_entity({name = name, position = pos, force = launcher.force, quality = launcher.quality, direction = launcher.direction})
   if not (truck and truck.valid) then
     p.ext, launcher.disabled_by_script = 1, p.ready ~= nil
     return
@@ -317,7 +337,6 @@ local function complete_stow(launcher)
   end
   storage.trucks[truck.unit_number] = {ready = p.ready, recipe = recipe and recipe.name, recipe_quality = quality and quality.name}
   script.register_on_object_destroyed(truck)
-  drop_hull(p)
   clear_truck_stores(unit)
   storage.pads[unit], storage.remote_dirty = nil, true -- (the remote's rings and labels lose it)
   launcher.destroy()
@@ -534,8 +553,9 @@ local function feed_from_cargo(p, unit, tick)
 end
 
 return {
-  snap_heading = snap_heading, draw_truck = draw_truck, aim_of = aim_of, on_target = on_target, muzzle_of = muzzle_of,
-  kick = kick, drop_hull = drop_hull, add_hull = add_hull, clear_truck_stores = clear_truck_stores,
+  footprint_clear = footprint_clear, check_position = check_position, migrate_launcher = migrate_launcher,
+  draw_truck = draw_truck, aim_of = aim_of, on_target = on_target, muzzle_of = muzzle_of,
+  kick = kick, clear_truck_stores = clear_truck_stores,
   on_pre_mined = on_pre_mined, on_mined = on_mined, fuel_from_hand = fuel_from_hand, truck_gui = truck_gui,
   start_transition = start_transition, on_gui_click = on_gui_click, update_transitions = update_transitions,
   feed_from_cargo = feed_from_cargo,

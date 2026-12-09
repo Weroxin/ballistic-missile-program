@@ -68,7 +68,6 @@ for name, t in pairs(require("trucks")) do
       end
     end
     launcher.graphics_set = {animation = {layers = {nothing}}}
-    launcher.selection_box = {{-1.3, -1.3}, {1.3, 1.3}}
   end
 end
 for name in pairs(require("airdefense")) do
