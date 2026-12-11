@@ -1,4 +1,13 @@
 ---------------------------------------------------------------------------------------------------
+Version: 3.5.1
+Date: 2026-12-12
+  Bugfixes:
+    - Tips and tricks: the blast walls scene shows its blast again (a round coming down in a tips scene never landed), now from a heavy rocket landing well clear of the two stores, so the open one goes up and the walled one stands.
+    - Tips and tricks: the air defense scene's enemy rocket truck faces its target and fires again, and the scenes no longer show the launchers' status labels.
+  Optimizations:
+    - The range layers are redrawn only when something they show changes, instead of every 5 seconds for every player.
+
+---------------------------------------------------------------------------------------------------
 Version: 3.5.0
 Date: 2026-12-12
   Features:

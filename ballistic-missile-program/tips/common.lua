@@ -4,16 +4,19 @@
 require("__core__/lualib/story")
 local c = {}
 
--- The view (camera centre, zoom), lab tiles, everything researched, flights drawn though no player looks at them.
+-- The view (camera centre, zoom), lab tiles, everything researched, flights drawn though no player looks at them. No
+-- alt-mode overlay: the launchers' status labels (round, warhead slot, prep) cluttered every scene.
 function c.setup(at, zoom)
   local s = game.surfaces[1]
   s.build_checkerboard{{-80, -80}, {80, 80}} -- (room for launchers out of the picture)
   local player = game.simulation.create_test_player{name = "big k"}
   player.teleport({at[1], at[2] + 40}) -- (out of the picture)
+  -- (and out of harm's way: a blast reaching it flashed the whole view red)
+  if player.character then player.character.destructible = false end
   game.simulation.camera_player = player
   game.simulation.camera_position = at
   game.simulation.camera_zoom = zoom
-  game.simulation.camera_alt_info = true
+  game.simulation.camera_alt_info = false
   game.simulation.hide_cursor = true
   game.forces.player.research_all_technologies()
   remote.call("bmp", "set_culling", false)
@@ -53,8 +56,10 @@ function c.ready(e)
   return e.valid and remote.call("bmp", "ready", e.unit_number) ~= nil
 end
 
-function c.fire(e, force, x, y)
-  return remote.call("bmp", "strike", e.surface.name, force or "player", {x = x, y = y}, {pads = {[e.unit_number] = true}})
+-- count: rockets this strike (a rocket truck fires them all if not given)
+function c.fire(e, force, x, y, count)
+  return remote.call("bmp", "strike", e.surface.name, force or "player", {x = x, y = y},
+    {pads = {[e.unit_number] = true}, rockets_per_strike = count})
 end
 
 return c

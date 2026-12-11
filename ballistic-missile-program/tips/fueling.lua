@@ -1,6 +1,6 @@
 -- Tips & tricks scene (bmp-fueling): missile fuel and oxidizer piped into the launch pad's two north inputs, a liquid
--- SRBM fueled, raised and fired; then one left fueled past 10 minutes (its alt-mode bar turns orange) leaking on the
--- pad, which then waits until someone opens it.
+-- SRBM fueled, raised and fired; then one left fueled past 10 minutes leaking on the pad, which then waits until
+-- someone opens it.
 local c = require("__ballistic-missile-program__/tips/common")
 local s = c.setup({0, -1}, 1.3)
 local pad = s.create_entity{name = "bmp-launch-pad", position = {0, 2}, force = "player", raise_built = true}
@@ -34,7 +34,7 @@ tip_story_init({{
   {name = "start", init = load_round, condition = prepped},
   {condition = story_elapsed_check(1.5), action = function() c.fire(pad, "player", 0, -280) end},
   {condition = story_elapsed_check(9)},
-  -- The next one sits fueled: 12 minutes on (the bar turns orange), the oxidizer eats through and it leaks.
+  -- The next one sits fueled: 12 minutes on, the oxidizer eats through and it leaks.
   {init = load_round, condition = prepped, action = function() remote.call("bmp", "fueled", pad.unit_number, 12) end},
   {condition = story_elapsed_check(3), action = function() remote.call("bmp", "leak", pad.unit_number) end},
   {condition = story_elapsed_check(4), action = function()

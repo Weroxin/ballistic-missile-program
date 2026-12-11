@@ -16,8 +16,9 @@ for _, d in pairs(defense) do
   t.insert{name = d[3], count = 200}
 end
 c.power(s, 1.5, 3.5)
--- the enemy's launcher, out of the picture to the north
-local l = s.create_entity{name = "bmp-barrage-launcher", position = {0, -50}, force = red, raise_built = true}
+-- the enemy's launcher, out of the picture to the north, facing its target (a rocket truck fires only within its arc)
+local l = s.create_entity{name = "bmp-barrage-launcher", position = {0, -50}, force = red, raise_built = true,
+  direction = defines.direction.south}
 l.destructible = false
 
 tip_story_init({{

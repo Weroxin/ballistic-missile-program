@@ -433,33 +433,25 @@ end
 -- Shortcut-bar toggles (prototypes/items.lua bmp-show-<layer>), each showing one kind of reach for everything of the
 -- player's force, on the map and in the world, while it is on: what the early-warning radars hear, how far each
 -- launcher's round reaches (a rocket truck's as its cone), what the ground stations and test sensors record, what each
--- air-defense site defends. Redrawn every 5 s (refresh_layers), so new buildings and rounds show up.
+-- air-defense site defends.
 local LAYER_OF = {["bmp-show-ew"] = "ew", ["bmp-show-launchers"] = "launchers", ["bmp-show-telemetry"] = "telemetry",
   ["bmp-show-air-defense"] = "air-defense"}
 local LAYER_COLOR = {ew = {0.5, 0.15, 0.12, 0.5}, launchers = {0.6, 0.42, 0.06, 0.6}, telemetry = {0.17, 0.3, 0.42, 0.5},
   ["air-defense"] = {0.15, 0.42, 0.15, 0.5}}
-local function draw_layer(player, layer)
-  local objs, force, color = {}, player.force, LAYER_COLOR[layer]
-  local function each_mode(f) for _, mode in pairs({"game", "chart"}) do f(mode, mode == "chart" and 48 or 6) end end
-  local function ring(e, r, c)
-    each_mode(function(mode, width)
-      objs[#objs + 1] = rendering.draw_circle({color = c or color, radius = r, width = width, target = e,
-        surface = e.surface, players = {player}, render_mode = mode})
-    end)
-  end
+local function each_layer_site(force, layer, visit)
   if layer == "ew" then
     for _, r in pairs(storage.ew) do
-      if r.entity.valid and r.entity.force == force then ring(r.entity, r.range) end
+      if r.entity.valid and r.entity.force == force then visit(r.entity, r.range) end
     end
   elseif layer == "telemetry" then
     for _, e in pairs(storage.filtered) do
-      if e.valid and e.force == force then ring(e, e.name == "bmp-ground-station" and STATION_RANGE or SENSOR_RADIUS) end
+      if e.valid and e.force == force then visit(e, e.name == "bmp-ground-station" and STATION_RANGE or SENSOR_RADIUS) end
     end
   elseif layer == "air-defense" then
     for _, sites in pairs(storage.ad) do
       for _, site in pairs(sites) do
         local t = site.entity
-        if t.valid and t.force == force and not AD.biter_defense(t) then ring(t, airdefense[site.name].radius) end
+        if t.valid and t.force == force and not AD.biter_defense(t) then visit(t, airdefense[site.name].radius) end
       end
     end
   else
@@ -470,61 +462,98 @@ local function draw_layer(player, layer)
       if item then
         local min, max = round_range(item, warhead, force)
         local a = p.ready and not p.salvo and 1 or 0.5
-        local c = {color[1] * a, color[2] * a, color[3] * a, color[4] * a}
         local def = truck_def(e.name)
         local arc = def and def.rack and def.rack.arc < 180 and def.rack.arc or nil
-        if arc then
-          local en = {p = p, pos = e.position, min = min, max = max, arc = arc}
-          for _, r in ipairs({min, max}) do
-            for _, sg in ipairs(cone(en, r, r == max)) do
-              each_mode(function(mode, width)
-                objs[#objs + 1] = rendering.draw_line({color = c, width = width, from = sg[1], to = sg[2],
-                  surface = e.surface, players = {player}, render_mode = mode})
-              end)
-            end
-          end
-        else
-          ring(e, min, c)
-          if max <= MAX_RING then ring(e, max, c) end -- (an ICBM's reach is the whole map)
-        end
+        visit(e, min, max, a, arc, p)
       end
     end
   end
+end
+
+local function clear_layer(objs)
+  for _, o in ipairs(objs) do if o.valid then o.destroy() end end
+end
+
+-- These are the inputs to the drawing. In particular a turret's native targeting can change without a build
+-- or GUI event. Check once per active force and layer at refresh time, including changes made by other scripts.
+local function layer_key(force, layer)
+  local entries = {}
+  each_layer_site(force, layer, function(e, min, max, a, arc, p)
+    local pos = arc and e.position
+    entries[#entries + 1] = table.concat({e.unit_number, e.surface_index, min, max or "", a or "",
+      arc or "", pos and pos.x or "", pos and pos.y or "", arc and (p.heading or 0.25) or ""}, ",")
+  end)
+  table.sort(entries)
+  return table.concat(entries, "|")
+end
+
+local function draw_layer(player, layer)
+  local objs, color = {}, LAYER_COLOR[layer]
+  each_layer_site(player.force, layer, function(e, min, max, a, arc, p)
+    local c = a and {color[1] * a, color[2] * a, color[3] * a, color[4] * a} or color
+    local function each_mode(f) for _, mode in ipairs({"game", "chart"}) do f(mode, mode == "chart" and 48 or 6) end end
+    local function ring(r)
+      each_mode(function(mode, width)
+        objs[#objs + 1] = rendering.draw_circle({color = c, radius = r, width = width, target = e,
+          surface = e.surface, players = {player}, render_mode = mode})
+      end)
+    end
+    if arc then
+      local en = {p = p, pos = e.position, min = min, max = max, arc = arc}
+      for _, r in ipairs({min, max}) do
+        for _, sg in ipairs(cone(en, r, r == max)) do
+          each_mode(function(mode, width)
+            objs[#objs + 1] = rendering.draw_line({color = c, width = width, from = sg[1], to = sg[2],
+              surface = e.surface, players = {player}, render_mode = mode})
+          end)
+        end
+      end
+    else
+      ring(min)
+      if max and max <= MAX_RING then ring(max) end
+    end
+  end)
   return objs
 end
 
-local function clear_layers(index)
-  for _, objs in pairs(storage.layers[index] or {}) do
-    for _, o in pairs(objs) do if o.valid then o.destroy() end end
+local function update_layer(player, name, layer, keys)
+  local drawn = storage.layers[player.index]
+  local old = drawn and drawn[layer]
+  if prototypes.shortcut[name] and player.is_shortcut_toggled(name) then
+    local key = keys[layer] or layer_key(player.force, layer)
+    keys[layer] = key
+    if old and old.key == key and old.surface == player.surface_index then return end
+    if old then clear_layer(old) end
+    drawn = drawn or {}
+    local objs = draw_layer(player, layer)
+    objs.key, objs.surface = key, player.surface_index
+    drawn[layer], storage.layers[player.index] = objs, drawn
+  elseif old then
+    clear_layer(old)
+    drawn[layer] = nil
+    if not next(drawn) then storage.layers[player.index] = nil end
   end
-  storage.layers[index] = nil
 end
--- Every layer a player has toggled on, drawn again.
-local function redraw_layers(player)
-  clear_layers(player.index)
-  local drawn = {}
-  for name, layer in pairs(LAYER_OF) do
-    if prototypes.shortcut[name] and player.is_shortcut_toggled(name) then drawn[layer] = draw_layer(player, layer) end
-  end
-  if next(drawn) then storage.layers[player.index] = drawn end
-end
+
 local function on_shortcut(e)
   if not LAYER_OF[e.prototype_name] then return end
   local player = game.get_player(e.player_index)
   player.set_shortcut_toggled(e.prototype_name, not player.is_shortcut_toggled(e.prototype_name))
-  redraw_layers(player)
+  update_layer(player, e.prototype_name, LAYER_OF[e.prototype_name], {})
 end
 local function refresh_layers() -- (also brings back a returning player's layers, left on when they went)
-  for _, player in pairs(game.connected_players) do redraw_layers(player) end
+  local forces = {}
+  for _, player in pairs(game.connected_players) do
+    local fi = player.force.index
+    forces[fi] = forces[fi] or {}
+    for name, layer in pairs(LAYER_OF) do update_layer(player, name, layer, forces[fi]) end
+  end
 end
 
 local function refresh_ad_layer(force)
+  local keys = {}
   for _, player in pairs(force.connected_players) do
-    local layers = storage.layers[player.index]
-    if layers and layers["air-defense"] then
-      for _, obj in pairs(layers["air-defense"]) do if obj.valid then obj.destroy() end end
-      layers["air-defense"] = draw_layer(player, "air-defense")
-    end
+    update_layer(player, "bmp-show-air-defense", "air-defense", keys)
   end
 end
 
@@ -532,7 +561,8 @@ end
 local function on_left(e)
   storage.labels[e.player_index] = nil
   clear_renders(e.player_index)
-  clear_layers(e.player_index)
+  for _, objs in pairs(storage.layers[e.player_index] or {}) do clear_layer(objs) end
+  storage.layers[e.player_index] = nil
 end
 
 -- Once a second: the labels of anyone holding the remote. (Launcher overlays: pad_tick.)
@@ -543,7 +573,7 @@ end
 return {
   strike = strike, can_target = can_target, update_gui = update_gui, refresh_remote_users = refresh_remote_users,
   on_hover = on_hover, refresh_coverage = refresh_coverage, REACHES = REACHES, on_shortcut = on_shortcut,
-  refresh_layers = refresh_layers, redraw_layers = redraw_layers, refresh_ad_layer = refresh_ad_layer,
+  refresh_layers = refresh_layers, refresh_ad_layer = refresh_ad_layer,
   on_round_chosen = on_round_chosen, on_alt_selected = on_alt_selected, on_selected = on_selected, on_left = on_left,
   update_all_labels = update_all_labels, on_strike_size_changed = on_strike_size_changed,
 }

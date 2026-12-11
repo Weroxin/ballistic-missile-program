@@ -113,6 +113,12 @@ local prep_flight -- below
 -- and land round the aim point one after another, the first `fall` ticks after the burst, the last `ripple` after
 -- that. Air defense engages the round short of where it opens (plan_intercepts).
 local DISPENSER = {up = 14, fall = 60, ripple = 90}
+-- A round lands once the map generator has made its target chunk. A tips & tricks simulation never generates chunks:
+-- there the ground its scene laid is enough.
+local function ground_ready(surface, to)
+  if surface.is_chunk_generated({math.floor(to.x / 32), math.floor(to.y / 32)}) then return true end
+  return script.level.is_simulation and surface.get_tile(to.x, to.y).name ~= "out-of-map" or false
+end
 local function open_dispenser(F, x, y)
   local s, to = F.surface, F.to
   local force, source = F.force.valid and F.force or "neutral", F.source.valid and F.source or nil
@@ -230,8 +236,7 @@ local function update_flight(F, tick, vs)
   end
   o = o or (F.salvo and F.heading or 0)
   F.pos, F.o = {x = x, y = y}, o
-  if F.open and tick - F.start >= F.open and s < 1
-    and F.surface.is_chunk_generated({math.floor(F.to.x / 32), math.floor(F.to.y / 32)}) then
+  if F.open and tick - F.start >= F.open and s < 1 and ground_ready(F.surface, F.to) then
     open_dispenser(F, x, y)
     return true
   end
@@ -241,7 +246,7 @@ local function update_flight(F, tick, vs)
     -- blocking the game on every chunk anyone has asked for.
     local surface, to = F.surface, F.to
     local chunk = {math.floor(to.x / 32), math.floor(to.y / 32)}
-    if not surface.is_chunk_generated(chunk) then
+    if not ground_ready(surface, to) then
       F.wait = (F.wait or 0) + 1
       if F.wait <= 120 then
         if F.wait == 1 then surface.request_to_generate_chunks(to, 0) end
