@@ -70,7 +70,6 @@ for name, d in pairs(airdefense) do AD_NAMES[#AD_NAMES + 1], AD_REACH = name, ma
 local EARLY_WARNING = {["bmp-early-warning-radar"] = 600, ["bmp-early-warning-aesa"] = 1500}
 for name in pairs(EARLY_WARNING) do TRACKED[#TRACKED + 1] = name end
 for _, name in pairs(AD_NAMES) do TRACKED[#TRACKED + 1] = name end
-local MAX_ENGAGERS = 2 -- sites that may shoot at one projectile (the second only if the first misses)
 local INTERCEPTOR_SPEED = 1.5 -- tiles per tick
 local INTERCEPTOR_STEP = 0.75 -- each interceptor guidance level cuts the miss chance by 25%
 local MANEUVER = 0.8 -- kill chances against missiles with a maneuvering RV
@@ -104,6 +103,15 @@ local INTERCEPTOR_EXTRA = math.log(0.95) / math.log(0.75)
 -- Guidance refinement (infinite): CEP x0.95 per level, as a fraction of a guidance level (x0.7).
 local REFINE = math.log(0.95) / math.log(0.7)
 local RANGE_STEP = 0.05 -- Missile range research (infinite): +5% per level, missiles only
+
+-- Map settings: a factor on each subsystem's failure chance (0 when its failures are off).
+local function failure_scale()
+  local g, t = settings.global, {}
+  for _, s in pairs(roll.subsystems) do
+    t[s] = g["bmp-" .. s .. "-failures"].value and g["bmp-failure-multiplier"].value or 0
+  end
+  return t
+end
 
 local function levels(force)
   local t = {}
@@ -171,6 +179,11 @@ local function loaded(p)
   return p.item, launchables[p.item].warhead or slot_warhead(p.entity, p.item)
 end
 
+-- A freshly prepared round and a ready record from an older save both carry a full load.
+local function ready_count(ready)
+  return ready.left or missiles[ready.item].salvo or 1
+end
+
 local function round_key(item, warhead) return item .. "|" .. (warhead or "") end
 
 -- Rich-text icons for a round: the body, plus its warhead when it's a fitted one.
@@ -219,10 +232,10 @@ return {
   LAUNCHERS = LAUNCHERS,
   WUBE = WUBE, trucks = trucks, TRUCK_OF = TRUCK_OF, LOADS = LOADS, MINED = MINED, truck_def = truck_def,
   round_of = round_of, airdefense = airdefense, AIR_DEFENSE = AIR_DEFENSE, EARLY_WARNING = EARLY_WARNING,
-  MAX_ENGAGERS = MAX_ENGAGERS, INTERCEPTOR_SPEED = INTERCEPTOR_SPEED, INTERCEPTOR_STEP = INTERCEPTOR_STEP,
-  MANEUVER = MANEUVER, MAX_RING = MAX_RING, IDLE_LEAK = IDLE_LEAK, tech_level = tech_level, soft = soft,
+  INTERCEPTOR_SPEED = INTERCEPTOR_SPEED, INTERCEPTOR_STEP = INTERCEPTOR_STEP,
+  MANEUVER = MANEUVER, MAX_RING = MAX_RING, IDLE_LEAK = IDLE_LEAK, tech_level = tech_level, soft = soft, failure_scale = failure_scale,
   INTERCEPTOR_EXTRA = INTERCEPTOR_EXTRA, REFINE = REFINE, levels = levels, bump = bump, give = give, gps = gps,
   spawn_wreck = spawn_wreck, round_range = round_range, fits = fits, slot_warhead = slot_warhead, loaded = loaded,
   round_key = round_key, round_icons = round_icons, L_UNDER = L_UNDER, L_MID = L_MID, L_TOP = L_TOP, exists = exists,
-  powered = powered, station_near = station_near, stacks_of = stacks_of,
+  powered = powered, station_near = station_near, stacks_of = stacks_of, ready_count = ready_count,
 }

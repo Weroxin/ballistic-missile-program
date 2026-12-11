@@ -1,8 +1,9 @@
 -- Explosion sprites from the fluid sims (tools/drafts/explosions.py -> tools/fxsprites.py -> prototypes/fx.lua): the HE
 -- blast in takes (a sharp "core", its fire as a glow layer that lights the night, and a wide "dust" pass that starts
--- 0.77 s later), the thermobaric fireball, fragment strikes, the cluster dispenser's air burst, the burning
--- incendiary loop, tile-tinted crater decals, the shock ring and soft lingering dust. One set of sprites serves every
--- charge: each charge class scales it by the cube root of mass and slows it the same way (Hopkinson scaling).
+-- 0.77 s later), the thermobaric fireball, fragment strikes, the cluster dispenser's air burst, an interceptor's
+-- kill in the air, the burning incendiary loop, tile-tinted crater decals, the blast wave's dust and soft lingering dust. One set of sprites
+-- serves every charge: each charge class scales it by the cube root of mass and slows it the same way (Hopkinson
+-- scaling).
 -- control.lua picks a random take for each explosion (script trigger "bmp-fx-<kind>-<charge class>").
 local blast = require("blast")
 local FX = require("prototypes.fx")
@@ -10,8 +11,9 @@ local M = {}
 
 M.CLASSES = {5, 20, 60, 90, 175, 300, 500, 1000, 2000, 5000}
 -- kinds drawn per charge class (each take scales from its own simulated mass): he (5000 kg takes), hesmall (250 kg:
--- every HE charge up to 300 kg), thermobaric, kinetic (inert impacts) and fragpop (a frag bomblet's own blast)
-local REF = {he = 1000, hesmall = 250, thermobaric = 20, kinetic = 1000, fragpop = 250}
+-- every HE charge up to 300 kg), herocket (a low burst for rocket-sized charges up to 90 kg), thermobaric, kinetic
+-- (inert impacts) and fragpop (a frag bomblet's own blast)
+local REF = {he = 1000, hesmall = 250, herocket = 250, thermobaric = 20, kinetic = 1000, fragpop = 250}
 
 function M.class(mass) -- the nearest charge class, on a log scale
   local best, d = M.CLASSES[1], math.huge
@@ -39,15 +41,16 @@ local function layered(e, speed, k, dy, as_light)
   return {layers = {one(e.body), e.glow and one(e.glow, true) or nil}}
 end
 
+-- Drawn over everything in the world (smoke, flying robots, the lit night) except the blast wave, which hugs the ground.
 local function explosion(name, animation, extra)
   local e = {type = "explosion", name = name, flags = {"not-on-map"}, hidden = true, animations = {animation},
-    render_layer = "explosion"}
+    render_layer = "air-object"}
   for k, v in pairs(extra or {}) do e[k] = v end
   return e
 end
 
 local protos = {}
--- Blasts, craters and shock rings are made only for the (kind, charge class) pairs some warhead, failure or impact
+-- Blasts, craters and blast waves are made only for the (kind, charge class) pairs some warhead, failure or impact
 -- actually sets off (M.effects, M.kinetic below), as they are asked for: a class no charge rounds to, or a kind no
 -- warhead of that weight uses, would only be loaded for nothing.
 local made = {}
@@ -79,11 +82,16 @@ local function blasts(kind, cls)
 end
 -- Fragment strikes and the air burst. control.lua sets the burst off where the round is when its dispenser opens,
 -- high over the aim point. The EmberGen air burst was simulated as 60 kg bursting 45 m up
--- (tools/drafts/embergen_fx.py): shrunk to the dispenser's ~10 kg (and played faster the same way). Its smoke rose
--- out of the top of the simulation box, so its frames were rebuilt whole (tools/fxfeather.py --mirror-top): centred
--- on that cut line, AIRBURST_CENTRE m up in the sim, so they come down by that much (scaled) to centre the puff on the
--- burst.
-local AIRBURST_CENTRE, DISPENSER_KG = 95, 10
+-- (tools/drafts/embergen_fx.py): shrunk to the dispenser's ~10 kg (and played faster the same way). Its frames are
+-- centred on the burst, AIRBURST_CENTRE m up in the sim, so they come down by that much (scaled) to centre the puff on
+-- the burst.
+local AIRBURST_CENTRE, DISPENSER_KG = 45, 10
+-- An interceptor's kill (scripts/air_defense.lua): the round torn apart in the air, its fuel burning off in a dark
+-- cloud, centred where the round was. Simulated 45 m up and filmed from 60 degrees, so its frames are centred 26 tiles
+-- (45 x cot 60) over ground zero. A missile's and a rocket's: drawn this big and played this much faster than the sim
+-- (a few seconds of cloud would hang over every salvo), with the game's own explosion sounds and a flash of light.
+local AIRKILL_CENTRE = 26
+local AIRKILL = {["bmp-fx-airkill"] = {0.12, 0.6, "big-explosion"}, ["bmp-fx-airkill-small"] = {0.06, 0.45, "medium-explosion"}}
 for name, e in pairs(FX.effects) do
   if name:match("^frag%-") or name == "incburst" then
     protos[#protos + 1] = explosion("bmp-fx-" .. name, layered(e, e.fps / 60 / e.step, 1, 0))
@@ -92,6 +100,15 @@ for name, e in pairs(FX.effects) do
     local size = k * 0.3 -- (smaller than the sim scale gives; same timing)
     protos[#protos + 1] = explosion("bmp-fx-" .. name, layered(e, e.fps / 60 / e.step / k, size,
       e.embergen and AIRBURST_CENTRE * size or 0))
+  elseif name == "airkill" then
+    for proto, a in pairs(AIRKILL) do
+      local size, time, vanilla = a[1], a[2], data.raw.explosion[a[3]]
+      protos[#protos + 1] = explosion(proto, layered(e, e.fps / 60 / e.step / time, size, AIRKILL_CENTRE * size), {
+        sound = vanilla and table.deepcopy(vanilla.sound),
+        light = {intensity = 0.6, size = 120 * size, color = {1, 0.72, 0.42}},
+        light_intensity_factor_initial = 1, light_intensity_factor_final = 0, light_intensity_peak_end_progress = 0.1,
+        light_size_factor_initial = 1, light_size_factor_final = 0.6})
+    end
   end
 end
 -- The burning incendiary bomblet: vanilla's fire with the white-hot loop and its own white smoke, as ONE layer, the
@@ -121,14 +138,22 @@ local function crater(size, cls)
         apply_runtime_tint = true, scale = c.scale * blast(cls).crater / c.radius}}}})
   end
 end
--- The shock ring: grows from the crater out past the heavy-damage radius in about ten ticks, fading as it goes.
+-- The blast wave: the dust it kicks up as it sweeps out along the ground (tools/shockwave.py), drawn for one charge
+-- and scaled to each class's heavy-damage radius, slower for bigger charges as the blasts are; a take at random.
+-- Drawn just above the ground: buildings stand up out of the dust.
 local function shock(cls)
   if not once("shock-" .. cls) then return end
-  local b = blast(cls)
-  local full = b.heavy * 32 / FX.ring.radius_px
-  data:extend({explosion("bmp-fx-shock-" .. cls, {filename = FX.ring.filename, width = FX.ring.width,
-    height = FX.ring.height, frame_count = 1, animation_speed = 1 / 12, scale = full}, {render_layer = "ground-patch-higher2",
-    scale_initial = b.crater / b.heavy, scale_increment_per_tick = (1 - b.crater / b.heavy) / 10, fade_out_duration = 8})})
+  local s = FX.shock
+  local size, slow = blast(cls).heavy / s.heavy, (cls / s.mass) ^ (1 / 3)
+  local takes = {}
+  for _, t in pairs(s.takes) do
+    takes[#takes + 1] = {filename = t.filename, width = t.width, height = t.height, frame_count = t.frame_count,
+      line_length = t.line_length, scale = s.scale * size, animation_speed = s.fps / 60 / slow,
+      flags = {"always-compressed", "linear-magnification"}}
+  end
+  local e = explosion("bmp-fx-shock-" .. cls, nil, {render_layer = "lower-object-above-shadow"})
+  e.animations = takes
+  data:extend({e})
 end
 -- Lingering dust and smoke: few, big, soft billows of vanilla's smoke that hang over the blast and drift off,
 -- drawn below the explosion sprites.
@@ -153,13 +178,16 @@ for name, e in pairs(require("prototypes.launchfx").effects) do
 end
 data:extend(protos)
 
--- The trigger effects for an explosion of `mass` kg: crater, shock ring, lingering dust and smoke, and the script
+-- The trigger effects for an explosion of `mass` kg: crater, blast wave, lingering dust and smoke, and the script
 -- trigger that makes control.lua draw a random take of the blast. kind: "he" or "thermobaric".
 function M.effects(mass, kind)
   local cls, b = M.class(mass), blast(kind == "thermobaric" and mass * 3 or mass)
   local od = function(r) return {{-r, -r}, {r, r}} end
-  -- control.lua draws HE up to 300 kg with the takes simulated small, where those exist
-  blasts(kind == "he" and cls <= 300 and FX.effects["hesmall-1"] and "hesmall" or kind, cls)
+  -- control.lua draws HE up to 300 kg with the takes simulated small, rocket-sized charges with the low burst, where
+  -- those exist (scripts/impacts.lua)
+  local small = kind == "he" and (cls <= 90 and FX.effects["herocket-1"] and "herocket"
+    or cls <= 300 and FX.effects["hesmall-1"] and "hesmall")
+  blasts(small or kind, cls)
   crater(mass >= 175 and "big" or "small", cls)
   shock(cls)
   return {

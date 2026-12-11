@@ -235,7 +235,8 @@ for name, w in pairs(require("warheads")) do
 end
 
 -- One launch prep recipe per missile body or rocket. Domestic bodies take their warhead from the launcher's
--- warhead slot, so there's no recipe per warhead to pick through.
+-- warhead slot, so there's no recipe per warhead to pick through. PREP: the startup setting on every prep and reload.
+local PREP = settings.startup["bmp-prep-time-multiplier"].value
 for name, l in pairs(require("launchables")) do
   local round = data.raw.item[name]
   -- Pads erect one missile (20 s, 60 s with fueling); a deployed rocket truck reloads a whole salvo of rockets.
@@ -244,7 +245,7 @@ for name, l in pairs(require("launchables")) do
   local prep = recipe("bmp-prep-" .. name, {[name] = salvo or 1},
     {{type = "item", name = name, amount = 1, independent_probability = 0}},
     {category = m.launcher or (m.silo and "bmp-icbm-prep") or (m.heavy and "bmp-heavy-launch-prep" or "bmp-launch-prep"),
-      energy_required = m.reload or m.prep or (m.liquid and 60 or 20) * (m.heavy and 3 or 1),
+      energy_required = (m.reload or m.prep or (m.liquid and 60 or 20) * (m.heavy and 3 or 1)) * PREP,
       auto_recycle = false, subgroup = round.subgroup, order = round.order, icons = round.icons, hide_from_player_crafting = true,
       localised_name = {salvo and "bmp.reload-recipe" or "bmp.prep-recipe", round.localised_name or {"item-name." .. name}}})
   -- The warhead slot takes only the weight classes this body can lift (the truck preps below copy this).
@@ -259,7 +260,7 @@ for name, l in pairs(require("launchables")) do
   for _, t in pairs(require("trucks")) do
     if t.fires == m.projectile and not (t.solid_only and m.liquid) then
       local tel = table.deepcopy(prep)
-      tel.name, tel.categories, tel.energy_required = "bmp-tel-prep-" .. name, {t.launcher}, m.liquid and t.prep or t.prep / 3
+      tel.name, tel.categories, tel.energy_required = "bmp-tel-prep-" .. name, {t.launcher}, (m.liquid and t.prep or t.prep / 3) * PREP
       tel.ingredients = {{type = "item", name = name, amount = 1}}
       for f, amount in pairs(m.liquid and FUEL or {}) do
         tel.ingredients[#tel.ingredients + 1] = {type = "item", name = f .. "-barrel", amount = amount / 50}

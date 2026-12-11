@@ -79,8 +79,12 @@ local function on_trigger(e)
   end
   local fx_kind, fx_class = e.effect_id:match("^bmp%-fx%-(%a+)%-(%d+)$")
   if fx_kind then -- the blast sprites (prototypes/explosions.lua): one random take, its core (with its fire) and its dust
-    -- HE up to 300 kg uses the takes simulated small (a small blast isn't a shrunk big one: more flash, less dust)
-    if fx_kind == "he" and tonumber(fx_class) <= 300 and exists("bmp-fx-hesmall-1-core-" .. fx_class) then
+    -- HE up to 300 kg uses the takes simulated small (a small blast isn't a shrunk big one: more flash, less dust),
+    -- rocket-sized charges (up to 90 kg) a low burst that doesn't rise into a column
+    local cls = tonumber(fx_class)
+    if fx_kind == "he" and cls <= 90 and exists("bmp-fx-herocket-1-core-" .. fx_class) then
+      fx_kind = "herocket"
+    elseif fx_kind == "he" and cls <= 300 and exists("bmp-fx-hesmall-1-core-" .. fx_class) then
       fx_kind = "hesmall"
     end
     local key = fx_kind .. "-" .. fx_class
@@ -163,7 +167,7 @@ local function on_died(ev)
     local r = p and p.ready
     if r then
       local m = missiles[r.item]
-      add(r.item, m.salvo or 1)
+      add(r.item, constants.ready_count(r))
       if not m.builtin then add(r.warhead, 1) end
       if r.fueled then n.kg = n.kg + m.pad_mass end
     elseif LAUNCHERS[e.name] and p and e.products_finished > p.finished then
@@ -181,7 +185,7 @@ local function on_died(ev)
     for _, stack in stacks_of(storage.cargo[e.unit_number]) do add(stack.name, stack.count) end
     clear_truck_stores(e.unit_number)
     for _, salvo in ipairs(storage.salvos) do
-      if salvo.pad == e then add(salvo.item, salvo.left) end
+      if salvo.pad == e and not salvo.from_rack then add(salvo.item, salvo.left) end
     end
     for _, launch in ipairs(storage.launching) do
       if launch.pad == e and not launch.closing then
@@ -195,7 +199,7 @@ local function on_died(ev)
   for _, x in pairs(recipe and recipe.ingredients or {}) do
     if x.type == "item" then add(x.name, x.amount) end
   end
-  if n.kg + n.frag + n.incendiary == 0 then return end
+  if n.kg + n.frag + n.incendiary == 0 or not settings.global["bmp-cook-off"].value then return end
   n.kg, n.frag, n.incendiary = n.kg * COOKOFF, math.floor(n.frag * COOKOFF + 0.5), math.floor(n.incendiary * COOKOFF + 0.5)
   if e.force.technologies["bmp-insensitive-munitions"].researched then
     -- (a frag bomblet: ~85 kg, entities/projectiles_and_trails.lua FRAG)

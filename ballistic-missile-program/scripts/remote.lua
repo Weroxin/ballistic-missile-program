@@ -3,6 +3,7 @@
 local constants = require("scripts.constants")
 local geometry = require("scripts.geometry")
 local early_warning = require("scripts.early_warning")
+local AD = require("scripts.air_defense")
 local registry = require("scripts.registry")
 local launching = require("scripts.launch")
 local round_key, truck_def, round_range = constants.round_key, constants.truck_def, constants.round_range
@@ -13,6 +14,8 @@ local bearing, distance = geometry.bearing, geometry.distance
 local status_of = registry.status_of
 local launch = launching.launch
 local site_near = early_warning.site_near
+local MAX_SALVO = 1
+for _, m in pairs(missiles) do MAX_SALVO = math.max(MAX_SALVO, m.salvo or 1) end
 
 local function player_state(index)
   storage.players[index] = storage.players[index] or {pads = {}}
@@ -77,7 +80,7 @@ end
 local function strike(surface, force, target, opts)
   local c, err = find_pad(surface, force, target, opts or {})
   if not c then return nil, err end
-  return launch(c, target)
+  return launch(c, target, opts and opts.rockets_per_strike)
 end
 
 local function clear_renders(index)
@@ -244,9 +247,9 @@ local function update_gui(player)
   -- One list: the rounds your launchers actually hold or are preparing (missile + its warhead), with counts. The
   -- choice sticks until changed, even when none are ready right now (it shows 0 ready).
   local rounds, preparing = {}, 0
-  local function tally(key, item, warhead, ready)
-    rounds[key] = rounds[key] or {item = item, warhead = warhead, ready = 0, prep = 0}
-    if ready then rounds[key].ready = rounds[key].ready + 1 elseif ready == false then rounds[key].prep = rounds[key].prep + 1 end
+  local function tally(key, item, warhead)
+    rounds[key] = rounds[key] or {item = item, warhead = warhead, ready = 0, prep = 0, left = 0}
+    return rounds[key]
   end
   local entries = {}
   for _, p in pairs(pads) do
@@ -254,13 +257,19 @@ local function update_gui(player)
     if not p.ready then preparing = preparing + 1 end
     if item then
       local key = round_key(item, warhead)
-      tally(key, item, warhead, p.ready ~= nil)
+      local r = tally(key, item, warhead)
+      if p.ready then
+        r.left = r.left + constants.ready_count(p.ready)
+        if not p.salvo then r.ready = r.ready + 1 end
+      else
+        r.prep = r.prep + 1
+      end
       if matches(st, item, warhead) then
         local min, max = round_range(item, warhead, player.force)
         local def = truck_def(p.entity.name)
         local arc = def and def.rack and def.rack.arc < 180 and def.rack.arc or nil
         entries[#entries + 1] = {p = p, pos = p.entity.position, min = min, max = max, item = item, warhead = warhead,
-          a = p.ready and 1 or 0.35, arc = arc}
+          a = p.ready and not p.salvo and 1 or 0.35, arc = arc}
       end
     end
   end
@@ -274,7 +283,9 @@ local function update_gui(player)
     local min, max = round_range(r.item, r.warhead, player.force)
     items[#items + 1] = {"", round_icons(r.item, r.warhead), " ", prototypes.item[r.item].localised_name,
       r.warhead and not missiles[r.item].builtin and {"", ", ", prototypes.item[r.warhead].localised_name} or "",
-      "  [color=0.7,0.7,0.7]", {"bmp.gui-count", r.ready, r.prep}, ", ", {"bmp.tt-range-value", min, max}, "[/color]"}
+      "  [color=0.7,0.7,0.7]", {"bmp.gui-count", r.ready, r.prep},
+      (missiles[r.item].salvo or 1) > 1 and {"bmp.gui-rockets-left", r.left} or "",
+      ", ", {"bmp.tt-range-value", min, max}, "[/color]"}
     if k == st.round then index = #items end
   end
 
@@ -337,6 +348,16 @@ local function update_gui(player)
   local frame = player.gui.left.add({type = "frame", name = "bmp_remote", direction = "vertical", caption = {"bmp.gui-title"}})
   frame.add({type = "drop-down", name = "bmp_round", items = items, selected_index = index,
     tags = {keys = keys, rounds = rounds}})
+  -- The strike size only matters to salvo launchers (rocket trucks): shown when the choice includes one.
+  local salvo = st.chosen and (missiles[st.chosen.item].salvo or 1) > 1
+  for _, en in pairs(entries) do salvo = salvo or (missiles[en.item].salvo or 1) > 1 end
+  if salvo then
+    local row = frame.add({type = "flow", direction = "horizontal"})
+    row.add({type = "label", caption = {"bmp.gui-rockets-per-strike"}})
+    row.add({type = "slider", name = "bmp_strike_size", minimum_value = 1, maximum_value = MAX_SALVO,
+      value = st.rockets_per_strike or MAX_SALVO, value_step = 1, discrete_values = true})
+    row.add({type = "label", name = "bmp_strike_value", caption = st.rockets_per_strike or {"bmp.gui-all"}})
+  end
   frame.add({type = "label", caption = linked > 0 and {"bmp.gui-linked", linked} or {"bmp.gui-any-pad"}})
   if preparing > 0 then frame.add({type = "label", caption = {"bmp.gui-preparing", preparing}}) end
   frame.add({type = "label", caption = {"bmp.gui-hint"}})
@@ -350,6 +371,15 @@ local function refresh_remote_users()
   for _, player in pairs(game.connected_players) do
     if player.gui.left.bmp_remote then update_gui(player) end
   end
+end
+
+local function on_strike_size_changed(e)
+  local el = e.element
+  if not el.valid or el.name ~= "bmp_strike_size" then return end
+  local count = el.slider_value
+  local st = player_state(e.player_index)
+  st.rockets_per_strike = count < MAX_SALVO and count or nil
+  el.parent.bmp_strike_value.caption = st.rockets_per_strike or {"bmp.gui-all"}
 end
 
 -- The panel's round list (update_gui).
@@ -429,7 +459,7 @@ local function draw_layer(player, layer)
     for _, sites in pairs(storage.ad) do
       for _, site in pairs(sites) do
         local t = site.entity
-        if t.valid and t.force == force then ring(t, airdefense[site.name].radius) end
+        if t.valid and t.force == force and not AD.biter_defense(t) then ring(t, airdefense[site.name].radius) end
       end
     end
   else
@@ -439,7 +469,7 @@ local function draw_layer(player, layer)
       if e.valid and e.force == force then item, warhead = loaded(p) end
       if item then
         local min, max = round_range(item, warhead, force)
-        local a = p.ready and 1 or 0.5
+        local a = p.ready and not p.salvo and 1 or 0.5
         local c = {color[1] * a, color[2] * a, color[3] * a, color[4] * a}
         local def = truck_def(e.name)
         local arc = def and def.rack and def.rack.arc < 180 and def.rack.arc or nil
@@ -488,6 +518,16 @@ local function refresh_layers() -- (also brings back a returning player's layers
   for _, player in pairs(game.connected_players) do redraw_layers(player) end
 end
 
+local function refresh_ad_layer(force)
+  for _, player in pairs(force.connected_players) do
+    local layers = storage.layers[player.index]
+    if layers and layers["air-defense"] then
+      for _, obj in pairs(layers["air-defense"]) do if obj.valid then obj.destroy() end end
+      layers["air-defense"] = draw_layer(player, "air-defense")
+    end
+  end
+end
+
 -- A player leaving takes their rings and labels along.
 local function on_left(e)
   storage.labels[e.player_index] = nil
@@ -503,7 +543,7 @@ end
 return {
   strike = strike, can_target = can_target, update_gui = update_gui, refresh_remote_users = refresh_remote_users,
   on_hover = on_hover, refresh_coverage = refresh_coverage, REACHES = REACHES, on_shortcut = on_shortcut,
-  refresh_layers = refresh_layers, redraw_layers = redraw_layers,
+  refresh_layers = refresh_layers, redraw_layers = redraw_layers, refresh_ad_layer = refresh_ad_layer,
   on_round_chosen = on_round_chosen, on_alt_selected = on_alt_selected, on_selected = on_selected, on_left = on_left,
-  update_all_labels = update_all_labels,
+  update_all_labels = update_all_labels, on_strike_size_changed = on_strike_size_changed,
 }

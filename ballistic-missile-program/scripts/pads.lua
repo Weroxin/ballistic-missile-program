@@ -169,7 +169,14 @@ end
 local function finish_salvo(s, reporting)
   if not reporting then
     local p = s.pad.valid and storage.pads[s.pad.unit_number]
-    if p then p.aim, p.salvo = nil, nil end -- the rack goes back to rest; the launcher takes targets again
+    if p then
+      p.aim, p.salvo = nil, nil
+      if s.from_rack then
+        s.remaining = p.ready and constants.ready_count(p.ready) or 0
+        update_overlay(p)
+        storage.remote_dirty = true
+      end
+    end
     local station = s.pad.valid and station_near(s.pad)
     if station and math.random() < 0.25 then
       give(station, "bmp-" .. roll.subsystems[math.random(#roll.subsystems)] .. "-telemetry", 1)
@@ -183,9 +190,9 @@ local function finish_salvo(s, reporting)
   if not s.force.valid then return end
   local fired = s.total - s.left
   local where = s.surface.valid and gps(s.target, s.surface) or string.format("(%d, %d)", s.target.x, s.target.y)
-  s.force.print({"bmp.salvo-report", {"item-name." .. s.item}, s.ok, fired, s.total,
+  s.force.print({s.from_rack and "bmp.rocket-strike-report" or "bmp.salvo-report", {"item-name." .. s.item}, s.ok, fired, s.total,
     (s.down or 0) > 0 and {"bmp.salvo-intercepted", s.down} or "",
-    where, s.telemetry})
+    where, s.telemetry, s.remaining and {"bmp.salvo-remaining", s.remaining} or ""})
 end
 
 local function pose_tick()
@@ -341,6 +348,7 @@ end
 -- Liquid missiles left fueled get one warning when the oxidizer starts to bite. Returns true when one leaked.
 local function idle_leak(e)
   -- Past 10 minutes a fueled missile can also spring a leak just sitting there: about 2% a minute.
+  if not settings.global["bmp-corrosion"].value then return false end
   local changed = false
   for _, p in pairs(storage.pads) do
     local r, pad = p.ready, p.entity

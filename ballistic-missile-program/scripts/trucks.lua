@@ -104,7 +104,7 @@ end
 
 -- Where a salvo points the rack: the target's bearing (the Quake's fixed rail: the truck's heading) and, where it
 -- has elevations (the Quake), one for the range: 15 deg at the round's minimum up to 55 at its maximum.
-local function aim_of(p, item, target)
+local function aim_of(p, item, target, count)
   local e = p.entity
   local R, RS = truck_def(e.name).rack, rack_sheet(e)
   if not (R and RS) then return nil end
@@ -112,7 +112,7 @@ local function aim_of(p, item, target)
   local min, max = round_range(item, launchables[item].warhead, e.force)
   local f = math.max(0, math.min(1, (distance(e.position, target) - min) / math.max(1, max - min)))
   return {az = compass(R.arc < 90 and (p.heading or 0.25) or bearing(e.position, target), n),
-    el = #R.elevs > 1 and 1 + math.floor(f * (#R.elevs - 2) + 0.5) or 0, left = missiles[item].salvo}
+    el = #R.elevs > 1 and 1 + math.floor(f * (#R.elevs - 2) + 0.5) or 0, left = count}
 end
 local function on_target(p)
   local r = p.rack
@@ -202,15 +202,12 @@ local function move_stack(stack, dest)
   return n
 end
 
--- Mining a pad or rocket truck gives back what's erected or loaded, plus a deployed truck's cargo.
-local function ready_count(item)
-  return missiles[launchables[item].missile].salvo or 1
-end
 -- A prep finished since the last poll is ready before the launcher is mined (and given back).
 local function on_pre_mined(e)
   local p = storage.pads[e.entity.unit_number]
   if p then finish_prep(p, e.entity, e.tick) end
 end
+-- Mining returns the loaded rounds and the deployed truck's cargo.
 local function on_mined(e)
   local unit = e.entity.unit_number
   local p = storage.pads[unit] or storage.trucks[unit]
@@ -220,12 +217,12 @@ local function on_mined(e)
     if stack.count > 0 then e.entity.surface.spill_item_stack({position = e.entity.position, stack = stack}) end
   end
   if p and p.ready then
-    refund(p.ready.item, ready_count(p.ready.item), p.ready.quality_name)
+    refund(p.ready.item, constants.ready_count(p.ready), p.ready.quality_name)
     if not missiles[p.ready.item].builtin then refund(p.ready.warhead, 1, p.ready.warhead_quality) end
   end
-  -- A salvo still firing gives back the rockets it hadn't fired (its report, next tick, counts what went).
+  -- Older salvos and the Quake carry unfired rockets outside the ready record.
   for _, s in ipairs(storage.salvos) do
-    if s.pad == e.entity and s.left > 0 then refund(s.item, s.left, s.quality_name) end
+    if s.pad == e.entity and not s.from_rack and s.left > 0 then refund(s.item, s.left, s.quality_name) end
   end
   if storage.pads[unit] then storage.remote_dirty = true end -- (the remote's rings and labels lose it)
   for _, stores in ipairs({storage.cargo, storage.fuel}) do
@@ -282,7 +279,10 @@ local function complete_deploy(truck)
   end
   for i, stack in stacks_of(tank) do fuel[i].swap_stack(stack) end
   storage.cargo[launcher.unit_number], storage.fuel[launcher.unit_number] = cargo, fuel
-  if state and state.ready then p.ready, launcher.disabled_by_script = state.ready, true end
+  if state and state.ready then
+    p.ready, launcher.disabled_by_script = state.ready, true
+    storage.remote_dirty = true
+  end
   -- The fuel item burning in its engine has left the tank: kept with what is left of it, for the stow.
   local burner = truck.burner
   local now = burner and burner.currently_burning

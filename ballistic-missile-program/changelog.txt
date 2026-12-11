@@ -1,4 +1,21 @@
 ---------------------------------------------------------------------------------------------------
+Version: 3.5.0
+Date: 2026-12-12
+  Features:
+    - The targeting remote lets each player choose how many rockets a truck fires per strike. The rest stay loaded for the next target. The slider shows only when the chosen round, or the pool of launchers for "any round", includes a rocket truck.
+    - Flak and point-defense turrets can switch between missile defense and biter defense.
+    - New startup settings: missile and rocket range, scatter, launch prep and reload time, blast radius, air defense range, air defense time between engagements, explosion size, smoke size, and the blast flash on screen.
+    - New map settings, which can be changed during a game: a failure rate multiplier; propulsion, airframe, guidance and warhead failures each on or off; launch pad explosions, fueling leaks, oxidizer corrosion and warhead cook-off on or off; an interception chance multiplier; and how many air defense sites may engage one incoming round.
+  Graphics:
+    - Explosions no longer end in square cut-offs: every simulated blast was rendered again with room round its smoke, and lit from the same side as the game's sprites, which also removes the bright spot that glowed in the middle of the late dust.
+    - The blast wave is now the dust it kicks up along the ground. It sweeps out to about twice the heavy damage radius and settles within about a second, instead of a thin ring.
+    - Rocket blasts are lower and shorter: the barrage and heavy rockets' high explosive and the thermobaric rocket's fireball no longer rise into tall columns.
+    - Explosions draw over everything else in the world, by day and by night.
+    - A round shot down by air defense bursts in the air where it was hit: a flash, then its fuel burning off in a dark cloud that drifts away, instead of the game's small explosion. Rockets shot down make a smaller one.
+  Compatibility:
+    - Needs the explosion graphics mod 1.1.0. Its new sheets don't fit older versions of this mod: paired with one, it stops the game with a message to update both mods.
+
+---------------------------------------------------------------------------------------------------
 Version: 3.4.3
 Date: 2026-12-09
   Bugfixes:

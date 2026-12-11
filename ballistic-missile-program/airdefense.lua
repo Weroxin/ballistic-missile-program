@@ -11,7 +11,7 @@
 -- Families: rocket (barrage), heavy-rocket, siege-rocket, quake-rocket, srbm, mrbm (much faster reentry: only the
 -- upper tiers have a real chance), icbm (guns and counter-rocket batteries can't engage it at all).
 local LEARN = "bmp-interceptor-guidance-"
-return {
+local sites = {
   -- Inspired by self-propelled quad autocannons.
   ["bmp-flak-turret"] = {radius = 25, cooldown = 60, ammo = 3, shot = "flak", order = "a", tint = {0.72, 0.78, 0.5},
     chance = {rocket = 0.4, ["heavy-rocket"] = 0.3, ["siege-rocket"] = 0.22, ["quake-rocket"] = 0.12, srbm = 0.02, mrbm = 0.01}},
@@ -50,3 +50,9 @@ return {
     interceptor = "bmp-exo-interceptor", category = "bmp-exo", tint = {0.8, 0.75, 1},
     chance = {mrbm = 0.5, icbm = 0.5}},
 }
+-- Startup settings: every site's reach and the time between its engagements.
+local RADIUS, COOLDOWN = settings.startup["bmp-ad-range-multiplier"].value, settings.startup["bmp-ad-cooldown-multiplier"].value
+for _, d in pairs(sites) do
+  d.radius, d.cooldown = d.radius * RADIUS, math.max(1, math.floor(d.cooldown * COOLDOWN + 0.5))
+end
+return sites

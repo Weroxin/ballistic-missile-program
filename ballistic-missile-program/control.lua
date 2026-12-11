@@ -30,8 +30,19 @@ local clear_vis, finish_salvo = pads.clear_vis, pads.finish_salvo
 local strike, update_gui = remote_ui.strike, remote_ui.update_gui
 local AIR_DEFENSE, FILTERS = constants.AIR_DEFENSE, constants.FILTERS
 
+local function init_turret_modes()
+  if storage.ad_modes_initialized then return end
+  for _, surface in pairs(game.surfaces) do
+    for _, gun in pairs(surface.find_entities_filtered({name = {"bmp-flak-turret", "bmp-point-defense-turret"}})) do
+      AD.set_mode(gun, false)
+    end
+  end
+  storage.ad_modes_initialized = true
+end
+
 local function init_storage()
   door_art.init()
+  init_turret_modes()
   storage.power_of = storage.power_of or {}
   storage.launches = storage.launches or {}
   storage.players = storage.players or {}
@@ -198,11 +209,16 @@ remote.add_interface("bmp", {
   end,
   ready = function(unit_number)
     local p = storage.pads[unit_number]
-    return p and p.ready and p.ready.item
+    return p and not p.salvo and p.ready and p.ready.item or nil
   end,
-  pad_state = function(unit_number) -- for tests: a launcher's deploy extent, rack pose and aim
+  launch_count = function(force, item)
+    local counts = storage.launches[game.forces[force].index]
+    return counts and counts[item] or 0
+  end,
+  pad_state = function(unit_number) -- for tests: a launcher's remaining load, deploy extent, rack pose and aim
     local p = storage.pads[unit_number]
     return p and {ext = p.ext, rack = p.rack and {p.rack.az, p.rack.el}, aim = p.aim and {p.aim.az, p.aim.el, p.aim.left},
+      left = p.ready and p.ready.left,
       heading = p.heading, moving = storage.transitions[unit_number] and storage.transitions[unit_number].dir}
   end,
   detects = function(force, surface, pos)
@@ -241,6 +257,7 @@ script.on_event({defines.events.on_player_cursor_stack_changed, defines.events.o
 end)
 script.on_event(defines.events.on_selected_entity_changed, remote_ui.on_hover)
 script.on_event(defines.events.on_gui_selection_state_changed, remote_ui.on_round_chosen)
+script.on_event(defines.events.on_gui_value_changed, remote_ui.on_strike_size_changed)
 script.on_event(defines.events.on_player_alt_selected_area, remote_ui.on_alt_selected)
 script.on_event(defines.events.on_player_selected_area, remote_ui.on_selected)
 script.on_event(defines.events.on_entity_damaged, impacts.on_damaged, impacts.DAMAGED)
@@ -257,6 +274,7 @@ for _, ev in pairs({"on_built_entity", "on_robot_built_entity", "on_space_platfo
   script.on_event(defines.events[ev], function(e)
     local ent = e.entity
     if ent.type == "entity-ghost" then return remote_ui.refresh_coverage(ent.force) end
+    AD.restore_mode(ent, e.tags)
     if TRUCK_OF[ent.name] and not storage.pads[ent.unit_number] then rocket_trucks.check_position(ent) end
     if ent.name == "bmp-blast-door" then door_art.built(ent) else register(ent) end
     if ent.valid and (constants.EARLY_WARNING[ent.name] or FILTERS[ent.name]) then remote_ui.refresh_coverage(ent.force) end
@@ -295,6 +313,10 @@ script.on_event(defines.events.on_entity_cloned, function(e)
       for i = 1, #inv do copy[i].set_stack(inv[i]) end
       stores[to.unit_number] = copy
     end
+  end
+  if p.ready then
+    registry.update_overlay(p)
+    storage.remote_dirty = true
   end
 end, clone_filter)
 
@@ -337,7 +359,22 @@ script.on_event(defines.events.on_gui_opened, function(e)
   ad_gui(player, e.entity)
 end)
 script.on_event(defines.events.on_gui_checked_state_changed, AD.on_checked)
-script.on_event(defines.events.on_entity_settings_pasted, AD.on_pasted)
+script.on_event(defines.events.on_gui_switch_state_changed, function(e)
+  local force = AD.on_mode_switched(e)
+  if force then remote_ui.refresh_ad_layer(force) end
+end)
+script.on_event(defines.events.on_entity_settings_pasted, function(e)
+  local force = AD.on_pasted(e)
+  if force then remote_ui.refresh_ad_layer(force) end
+end)
+script.on_event(defines.events.on_player_setup_blueprint, AD.setup_blueprint)
+script.on_event(defines.events.on_blueprint_settings_pasted, function(e)
+  if AD.is_gun(e.entity.name) then
+    AD.restore_mode(e.entity, e.tags)
+    remote_ui.refresh_ad_layer(e.entity.force)
+  end
+end)
+script.on_event({defines.events.on_undo_applied, defines.events.on_redo_applied}, AD.on_undo)
 script.on_event(defines.events.on_gui_click, rocket_trucks.on_gui_click)
 
 remote.add_interface("bmp-trucks", {

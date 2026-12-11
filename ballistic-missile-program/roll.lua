@@ -45,10 +45,10 @@ function M.slot_categories(m) -- m = a missile, or nil for every class
   return t
 end
 
--- First failing subsystem decides the outcome.
-function M.roll(missile, levels, quality, launches, rand)
+-- First failing subsystem decides the outcome. scale: a factor on each subsystem's failure chance (the map settings).
+function M.roll(missile, levels, quality, launches, rand, scale)
   for _, s in ipairs(M.subsystems) do
-    if rand() < M.failure_chance(missile.base[s], levels[s] or 0, quality, launches) then
+    if rand() < M.failure_chance(missile.base[s], levels[s] or 0, quality, launches) * (scale and scale[s] or 1) then
       local r = rand()
       if s == "propulsion" then
         -- cumulative shares: fizzle, then pad explosion, rest early cutoff (rockets rarely blow up in the tube; a
@@ -120,6 +120,8 @@ function M.selftest(rand)
     if M.roll(m, {}, 0, 0, rand) == "success" then ok = ok + 1 end
   end
   local expected = 0.8 * 0.9 * 0.7 * 0.9
+  local off = {propulsion = 0, airframe = 0, guidance = 0, warhead = 0}
+  for _ = 1, 200 do assert(M.roll(m, {}, 0, 0, rand, off) == "success", "failures scaled to 0 never happen") end
   assert(math.abs(ok / n - expected) < 0.02, "success rate " .. ok / n .. " vs " .. expected)
   assert(M.failure_chance(0.5, 2, 0, 0) < M.failure_chance(0.5, 1, 0, 0), "research must help")
   assert(M.failure_chance(0.5, 0, 5, 0) < M.failure_chance(0.5, 0, 0, 0), "quality must help")

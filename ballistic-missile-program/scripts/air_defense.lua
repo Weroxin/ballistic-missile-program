@@ -6,13 +6,99 @@ local flights = require("scripts.flights")
 local soft, tech_level, INTERCEPTOR_EXTRA = constants.soft, constants.tech_level, constants.INTERCEPTOR_EXTRA
 local roll, INTERCEPTOR_STEP, airdefense = constants.roll, constants.INTERCEPTOR_STEP, constants.airdefense
 local INTERCEPTOR_SPEED, AIR_DEFENSE = constants.INTERCEPTOR_SPEED, constants.AIR_DEFENSE
-local missiles, MANEUVER, MAX_ENGAGERS = constants.missiles, constants.MANEUVER, constants.MAX_ENGAGERS
+local missiles, MANEUVER = constants.missiles, constants.MANEUVER
 local bump, exists, station_near, give = constants.bump, constants.exists, constants.station_near, constants.give
 local gps = constants.gps
 local distance, locate = geometry.distance, geometry.locate
 local kill_flight, hear = flights.kill_flight, flights.hear
 
 local AD = {}
+
+function AD.is_gun(name)
+  return airdefense[name] and not airdefense[name].interceptor
+end
+
+-- The native targeting controls also appear in the turret window. A gun with native targets
+-- or circuit-controlled targeting is doing biter defense, however those settings were changed.
+function AD.biter_defense(t)
+  if t.type == "entity-ghost" then return t.tags and t.tags.bmp_biter_defense == true or false end
+  if not AD.is_gun(t.name) then return false end
+  if not t.ignore_unprioritised_targets or next(t.priority_targets) then return true end
+  local cb = t.get_control_behavior()
+  return cb and (cb.set_priority_list or cb.set_ignore_unlisted_targets) or false
+end
+
+function AD.set_mode(t, biter)
+  if not biter then
+    local cb = t.get_control_behavior()
+    if cb then
+      cb.set_priority_list = false
+      cb.set_ignore_unlisted_targets = false
+    end
+    -- priority_targets omits empty slots. Clear the occupied slots by their native index.
+    local left, index = #t.priority_targets, 1
+    while left > 0 do
+      if t.get_priority_target(index) then
+        t.set_priority_target(index, nil)
+        left = left - 1
+      else
+        index = index + 1
+      end
+    end
+  end
+  t.ignore_unprioritised_targets = not biter
+end
+
+-- A fresh gun and an ordinary biter-defense gun have identical native settings.
+-- The blueprint tag distinguishes them when a construction robot revives the ghost.
+function AD.restore_mode(t, tags)
+  if not AD.is_gun(t.name) then return end
+  local biter = tags and tags.bmp_biter_defense == true or false
+  if biter ~= AD.biter_defense(t) then AD.set_mode(t, biter) end
+end
+
+function AD.setup_blueprint(e)
+  local bp = e.record or e.stack or game.get_player(e.player_index).blueprint_to_setup
+  if not (bp and bp.valid) or (bp.object_name == "LuaItemStack" and not bp.valid_for_read)
+    or not bp.is_blueprint_setup() then return end
+  for i, t in pairs(e.mapping.get()) do
+    if t.valid then
+      local ghost = t.type == "entity-ghost"
+      if AD.is_gun(ghost and t.ghost_name or t.name) then
+        bp.set_blueprint_entity_tag(i, "bmp_biter_defense", AD.biter_defense(t))
+      end
+    end
+  end
+end
+
+-- Undo records include the gun's native blueprint settings. A restored ghost also
+-- needs the mode tag for its eventual revival.
+function AD.on_undo(e)
+  for _, action in ipairs(e.actions) do
+    local bp = action.target
+    if (action.type == "removed-entity" or action.type == "built-entity")
+      and bp and AD.is_gun(bp.name) and action.surface_index then
+      local surface = game.get_surface(action.surface_index)
+      local cb = bp.control_behavior or {}
+      local biter = bp.tags and bp.tags.bmp_biter_defense
+      if biter == nil then
+        biter = not bp["ignore-unprioritised"] or next(bp["priority-list"] or {}) ~= nil
+          or cb.set_priority_list or cb.set_ignore_unlisted_targets or false
+      end
+      if surface then
+        local ghost = surface.find_entities_filtered({position = bp.position, ghost_name = bp.name})[1]
+        if ghost then
+          local tags = ghost.tags or {}
+          tags.bmp_biter_defense = biter
+          ghost.tags = tags
+        else
+          local t = surface.find_entity(bp.name, bp.position)
+          if t and not t.to_be_deconstructed() then AD.restore_mode(t, {bmp_biter_defense = biter}) end
+        end
+      end
+    end
+  end
+end
 
 -- The first loaded ammo stack. An engagement fires `rounds` (airdefense.lua ammo) out of it: a gun's burst takes
 -- rounds out of its magazines, not whole magazines; a battery fires one interceptor. The last rounds of a stack still
@@ -38,7 +124,8 @@ function AD.chance(t, def, base, quality)
     level = soft(tech_level(t.force, def.learns), 3, INTERCEPTOR_EXTRA)
     fired = (storage.launches[t.force.index] or {})[t.name] or 0
   end
-  return math.min(2 * base, 0.9, 1 - roll.failure_chance(base, level, quality, fired, INTERCEPTOR_STEP))
+  return math.min(1, math.min(2 * base, 0.9, 1 - roll.failure_chance(base, level, quality, fired, INTERCEPTOR_STEP))
+    * settings.global["bmp-intercept-multiplier"].value)
 end
 
 function AD.available(unit, at, cooldown)
@@ -57,11 +144,15 @@ end
 
 -- What each air-defense site shoots at: a player's choice per projectile family, else the site's default.
 local FAMILIES = {"rocket", "heavy-rocket", "siege-rocket", "quake-rocket", "srbm", "mrbm", "icbm"}
-local function engages(turret, family)
+local function family_enabled(turret, family)
   local set = storage.ad_targets[turret.unit_number]
   if set and set[family] ~= nil then return set[family] end
   local ignore = airdefense[turret.name].ignore
   return not (ignore and ignore[family])
+end
+
+local function engages(turret, family)
+  return not AD.biter_defense(turret) and family_enabled(turret, family)
 end
 
 local function set_target(turret, family, on)
@@ -121,7 +212,7 @@ end
 -- moved to another surface or no longer hostile to the attacker by the time a booked shot is due doesn't fire it.
 local function switched_off(t) return t.disabled_by_control_behavior or t.disabled_by_script end
 local function can_fire(t, ev)
-  return not switched_off(t) and t.force == ev.defender and ev.projectile.si == t.surface_index
+  return not switched_off(t) and not AD.biter_defense(t) and t.force == ev.defender and ev.projectile.si == t.surface_index
     and (not ev.attacker.valid or t.force.is_enemy(ev.attacker))
 end
 
@@ -177,7 +268,7 @@ local function plan_intercepts(f, phase)
     return a.unit < b.unit
   end)
   for i, s in ipairs(sites) do
-    if i > MAX_ENGAGERS then break end
+    if i > settings.global["bmp-max-engagers"].value then break end
     local t, stack = s.turret, s.stack
     local def = airdefense[t.name]
     local paid = {item = def.interceptor and stack.name or nil, quality = stack.quality.name, energy = def.energy}
@@ -265,7 +356,7 @@ local function shoot(ev, pos)
 end
 
 -- A kill destroys the projectile in mid-air: an air burst, and debris that still comes down on whatever is below.
-local DEBRIS = {srbm = {"bmp-falling-debris", 5, "big-explosion"}, rocket = {"bmp-burning-debris", 1, "medium-explosion"}}
+local DEBRIS = {srbm = {"bmp-falling-debris", 5, "bmp-fx-airkill"}, rocket = {"bmp-burning-debris", 1, "bmp-fx-airkill-small"}}
 local function resolve(ev)
   local p = ev.projectile
   local gun = not airdefense[ev.name].interceptor
@@ -324,14 +415,19 @@ end
 
 function AD.refresh(frame, entity)
   local def = airdefense[entity.name]
+  local biter = AD.biter_defense(entity)
+  if frame.bmp_ad_mode then frame.bmp_ad_mode.switch_state = biter and "right" or "left" end
   local stack = AD.ammo(entity)
   for family, base in pairs(def.chance) do
+    local box = frame["bmp_ad_" .. family]
+    box.visible = not biter
+    box.state = family_enabled(entity, family)
     local chance = AD.chance(entity, def, base, stack and stack.quality.level or 0)
     local caption = {"bmp.ad-target", {"bmp.family-" .. family}, math.floor(chance * 100 + 0.5)}
     if family == "srbm" or family == "mrbm" or family == "icbm" then
       caption[1], caption[4] = "bmp.ad-target-rv", math.floor(chance * MANEUVER * 100 + 0.5)
     end
-    frame["bmp_ad_" .. family].caption = caption
+    box.caption = caption
   end
 end
 
@@ -342,9 +438,14 @@ local function ad_gui(player, entity)
   local frame = player.gui.relative.add({type = "frame", name = "bmp_ad", direction = "vertical", caption = {"bmp.ad-title"},
     anchor = {gui = defines.relative_gui_type.turret_gui, position = defines.relative_gui_position.right, name = entity.name}})
   local def = airdefense[entity.name]
+  if AD.is_gun(entity.name) then
+    frame.add({type = "switch", name = "bmp_ad_mode", left_label_caption = {"bmp.ad-missile-mode"},
+      right_label_caption = {"bmp.ad-biter-mode"}, left_label_tooltip = {"bmp.ad-missile-mode-tip"},
+      right_label_tooltip = {"bmp.ad-biter-mode-tip"}})
+  end
   for _, fam in ipairs(FAMILIES) do
     if def.chance[fam] then
-      frame.add({type = "checkbox", name = "bmp_ad_" .. fam, state = engages(entity, fam), tags = {family = fam}})
+      frame.add({type = "checkbox", name = "bmp_ad_" .. fam, state = family_enabled(entity, fam), tags = {family = fam}})
     end
   end
   AD.refresh(frame, entity)
@@ -355,24 +456,48 @@ end
 local function on_checked(e)
   local family = e.element.tags.family
   local entity = game.get_player(e.player_index).opened
-  if family and entity and entity.valid and entity.object_name == "LuaEntity" and airdefense[entity.name] then
+  if family and entity and entity.valid and entity.object_name == "LuaEntity" and airdefense[entity.name]
+    and not AD.biter_defense(entity) then
     set_target(entity, family, e.element.state)
+  end
+end
+
+function AD.on_mode_switched(e)
+  local player = game.get_player(e.player_index)
+  local t = player.opened
+  if e.element.name == "bmp_ad_mode" and t and t.valid and t.object_name == "LuaEntity" and AD.is_gun(t.name) then
+    AD.set_mode(t, e.element.switch_state == "right")
+    AD.refresh(player.gui.relative.bmp_ad, t)
+    return t.force
   end
 end
 
 -- Pasting settings copies what to engage.
 local function on_pasted(e)
-  if airdefense[e.source.name] and e.destination.name == e.source.name then
-    local set = storage.ad_targets[e.source.unit_number]
-    storage.ad_targets[e.destination.unit_number] = set and table.deepcopy(set) or nil
+  local from, to = e.source, e.destination
+  local from_ghost, to_ghost = from.type == "entity-ghost", to.type == "entity-ghost"
+  local name = from_ghost and from.ghost_name or from.name
+  if not airdefense[name] or name ~= (to_ghost and to.ghost_name or to.name) then return end
+  if not from_ghost and not to_ghost then
+    local set = storage.ad_targets[from.unit_number]
+    storage.ad_targets[to.unit_number] = set and table.deepcopy(set) or nil
+  elseif AD.is_gun(name) then
+    if to_ghost then
+      local tags = to.tags or {}
+      tags.bmp_biter_defense = AD.biter_defense(from)
+      to.tags = tags
+    else
+      AD.restore_mode(to, from.tags)
+    end
   end
+  if AD.is_gun(name) then return to.force end
 end
 
 -- Point defense (shoot): each turret's firing loop again every period; the barrels run down after the last engagement.
 local function ciws_tick(e)
   for unit, c in pairs(storage.ciws) do
     local t = c.turret
-    if not t.valid then
+    if not t.valid or AD.biter_defense(t) then
       storage.ciws[unit] = nil
     elseif e.tick - c.last > 60 then -- a second after the last engagement the barrels run down
       t.surface.play_sound({path = "bmp-ciws-spindown", position = t.position})
@@ -389,7 +514,8 @@ local function refresh_panels()
   for _, player in pairs(game.connected_players) do
     local frame, entity = player.gui.relative.bmp_ad, player.opened
     if frame and entity and entity.valid and entity.object_name == "LuaEntity" and airdefense[entity.name] then
-      AD.refresh(frame, entity)
+      if AD.is_gun(entity.name) and not frame.bmp_ad_mode then ad_gui(player, entity)
+      else AD.refresh(frame, entity) end
     end
   end
 end

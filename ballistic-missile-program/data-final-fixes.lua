@@ -11,3 +11,23 @@ for _, prototypes in pairs(data.raw) do
     end
   end
 end
+
+-- Startup settings: the size of the mod's explosion sprites (not the shock ring, which marks the blast radius) and of
+-- its smoke (every puff, haze and trail, and the launch clouds).
+local function grow(layers, k)
+  for _, l in pairs(layers) do
+    l.scale, l.shift = (l.scale or 1) * k, l.shift and {l.shift[1] * k, l.shift[2] * k}
+  end
+end
+local FX_SIZE, SMOKE = settings.startup["bmp-explosion-size"].value, settings.startup["bmp-smoke-size"].value
+for name, e in pairs(data.raw.explosion) do
+  if FX_SIZE ~= 1 and name:find("^bmp%-fx%-") and not name:find("^bmp%-fx%-shock%-") then
+    for _, a in pairs(e.animations) do grow(a.layers or {a}, FX_SIZE) end
+  end
+end
+for name, s in pairs(data.raw["trivial-smoke"]) do
+  if SMOKE ~= 1 and name:find("^bmp%-") then s.start_scale, s.end_scale = (s.start_scale or 1) * SMOKE, (s.end_scale or 1) * SMOKE end
+end
+for name, a in pairs(data.raw.animation) do
+  if SMOKE ~= 1 and name:find("^bmp%-launchfx%-") then grow(a.layers, SMOKE) end
+end

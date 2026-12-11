@@ -94,9 +94,9 @@ local function explosion(mass, extra, kind, fx_mass, severe)
     area(b.heavy, {{230, "explosion"}}),
     area(b.light, {{60, "explosion"}}),
     scatter("bmp-burning-debris", small and 2 or math.max(4, math.floor(mass ^ (1 / 3))), b.severe * 0.8),
-    shake(math.min(8, mass ^ (1 / 3) * 0.6)),
-    {type = "show-explosion-on-chart", scale = b.severe / 32},
   }
+  if settings.startup["bmp-blast-flash"].value then e[#e + 1] = shake(math.min(8, mass ^ (1 / 3) * 0.6)) end
+  e[#e + 1] = {type = "show-explosion-on-chart", scale = b.severe / 32}
   local look = FXP.effects(fx_mass or mass, kind or "he")
   for _, x in pairs(look) do e[#e + 1] = x end
   if not small then

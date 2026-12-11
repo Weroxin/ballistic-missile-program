@@ -8,7 +8,7 @@
 -- Rockets: launcher = the deployed truck that fires them (trucks.lua), reload = seconds to load a salvo,
 -- tech = what unlocks them. projectile = family, also used by air defense.
 -- liquid: fueled with missile fuel + oxidizer during launch prep (see FUEL in recipes.lua), and corrodes if held fueled.
-return {
+local rounds = {
   ["bmp-imported-srbm"] = {
     projectile = "srbm", range = 300, min_range = 40, builtin = "bmp-warhead-he-1000", pad_mass = 600, breakup_mass = 200, speed = 1.25, liquid = true,
     base = {propulsion = 0.85, guidance = 0.75, airframe = 0.9, warhead = 0.85},
@@ -103,3 +103,10 @@ return {
     base = {propulsion = 0.95, guidance = 0.94, airframe = 0.96, warhead = 0.935}, -- ~20% failures before research
   },
 }
+-- Startup settings: range (the dead zone only ever shrinks) and scatter of every round.
+local RANGE, SCATTER = settings.startup["bmp-range-multiplier"].value, settings.startup["bmp-scatter-multiplier"].value
+for _, m in pairs(rounds) do
+  m.range, m.max_range, m.min_range = m.range * RANGE, m.max_range and m.max_range * RANGE, m.min_range * math.min(1, RANGE)
+  m.cep, m.spread = (m.cep or 0.05) * SCATTER, m.spread and {m.spread[1] * SCATTER, m.spread[2] * SCATTER}
+end
+return rounds

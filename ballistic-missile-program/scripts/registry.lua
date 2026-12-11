@@ -6,6 +6,7 @@ local slot_warhead, warheads, missiles = constants.slot_warhead, constants.warhe
 local loaded, round_icons, LAUNCHERS = constants.loaded, constants.round_icons, constants.LAUNCHERS
 local EARLY_WARNING, airdefense, spawn_wreck = constants.EARLY_WARNING, constants.airdefense, constants.spawn_wreck
 local round_of, roll, levels, give = constants.round_of, constants.roll, constants.levels, constants.give
+local failure_scale = constants.failure_scale
 local gps, station_near = constants.gps, constants.station_near
 
 local function apply_filters(entity)
@@ -22,6 +23,9 @@ local function status_of(p)
   local e = p.entity
   if p.launching then return {"bmp.status-launching"} end
   if p.ready then
+    if (missiles[p.ready.item].salvo or 1) > 1 then
+      return {p.salvo and "bmp.status-firing-rockets" or "bmp.status-ready-rockets", constants.ready_count(p.ready)}
+    end
     if p.ready.fueled then return {"bmp.status-fueled", math.floor((game.tick - p.ready.fueled) / 3600)} end
     return {"bmp.status-ready"}
   end
@@ -45,6 +49,9 @@ local function hold_status(p)
   local e = p.entity
   if not e.disabled_by_script then return nil end
   if storage.transitions[e.unit_number] then return {diode = DIODE.yellow, label = {"bmp.hold-moving"}} end
+  if p.ready and (missiles[p.ready.item].salvo or 1) > 1 then
+    return {diode = p.salvo and DIODE.yellow or DIODE.green, label = status_of(p)}
+  end
   if p.ready or p.launching then return {diode = DIODE.green, label = {"bmp.hold-ready"}} end
   if p.leak_hold then return {diode = DIODE.red, label = {"bmp.hold-leak"}} end
   if not p.item then return nil end
@@ -91,6 +98,7 @@ local function update_overlay(p)
   local hold_key = hold and table.concat(hold.label, "|") or ""
   if p.hold_key ~= hold_key then e.custom_status, p.hold_key = hold, hold_key end
   local frac = p.ready and 1 or (e.is_crafting() and e.crafting_progress or 0)
+  if p.ready and p.ready.left then frac = p.ready.left / missiles[p.ready.item].salvo end
   if o.frac ~= frac then
     o.bar.right_bottom, o.frac = {entity = e, offset = {-o.half + 2 * o.half * frac, o.top - 0.05}}, frac
   end
@@ -174,8 +182,9 @@ local function finish_prep(p, e, tick)
       if s.count == 1 then s.clear() else s.count = s.count - 1 end
     end
   end
-  local leaked = warhead and m.liquid and math.random() < roll.prep_leak(m.base.propulsion,
+  local leaked = warhead and m.liquid and settings.global["bmp-fueling-leaks"].value and math.random() < roll.prep_leak(m.base.propulsion,
     levels(e.force).propulsion, quality, storage.launches[e.force.index] and storage.launches[e.force.index][missile] or 0)
+    * failure_scale().propulsion
   if not warhead then -- pulled out on the very tick prep finished: hand the body back
     give(e, missile, 1, quality_name)
   elseif leaked then

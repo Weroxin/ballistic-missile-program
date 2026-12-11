@@ -207,7 +207,9 @@ local function warhead_fields(w)
   return f
 end
 -- Prep time in seconds, as in recipes.lua's launch prep recipes.
-local function prep_seconds(m) return m.reload or m.prep or (m.liquid and 60 or 20) * (m.heavy and 3 or 1) end
+local function prep_seconds(m)
+  return (m.reload or m.prep or (m.liquid and 60 or 20) * (m.heavy and 3 or 1)) * settings.startup["bmp-prep-time-multiplier"].value
+end
 local function launch_site(m)
   if m.launcher then return {"entity-name." .. m.launcher} end
   if m.silo then return {"entity-name.bmp-icbm-silo"} end

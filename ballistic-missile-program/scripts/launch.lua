@@ -9,6 +9,7 @@ local registry = require("scripts.registry")
 local rocket_trucks = require("scripts.trucks")
 local pads = require("scripts.pads")
 local missiles, bump, levels, tech_level = constants.missiles, constants.bump, constants.levels, constants.tech_level
+local failure_scale = constants.failure_scale
 local roll, warheads, REFINE = constants.roll, constants.warheads, constants.REFINE
 local spawn_wreck, airdefense, truck_def = constants.spawn_wreck, constants.airdefense, constants.truck_def
 local station_near, give, gps, SPR = constants.station_near, constants.give, constants.gps, constants.SPR
@@ -38,11 +39,13 @@ local function decide(pad, item, warhead, quality, target, held)
   local lv = levels(force)
   -- Improved reentry vehicles (missiles only): fewer reentry breakups, and each level tightens CEP like guidance.
   lv.rv = not m.salvo and tech_level(force, "bmp-improved-rv-") or 0
-  local outcome, failed = roll.roll(m, lv, quality, n, math.random)
+  local g = settings.global
+  local outcome, failed = roll.roll(m, lv, quality, n, math.random, failure_scale())
   if outcome == "dud" and warheads[warhead].kind == "kinetic" then outcome, failed = "success", nil end -- no fuze to fail
-  if held and math.random() < roll.held_penalty(held) then
+  if held and g["bmp-corrosion"].value and math.random() < roll.held_penalty(held) then
     outcome, failed = math.random() < 0.3 and "pad-explosion" or "leak", "propulsion"
   end
+  if outcome == "pad-explosion" and not g["bmp-pad-explosions"].value then outcome = "fizzle" end
   local plan = {item = item, warhead = warhead, outcome = outcome, failed = failed, target = target}
   plan.on_pad = outcome == "leak" or outcome == "fizzle" or outcome == "pad-explosion"
   if not plan.on_pad then
@@ -261,7 +264,7 @@ local function advance(L, tick)
   return finish()
 end
 
-local function launch(c, target)
+local function launch(c, target, rockets_per_strike)
   local p = c.pad
   local pad, item, warhead, quality = p.entity, p.ready.item, p.ready.warhead, p.ready.quality
   local held = p.ready.fueled and (game.tick - p.ready.fueled) / 3600
@@ -270,13 +273,19 @@ local function launch(c, target)
   -- Rocket salvos ripple out over several seconds; on_tick fires them.
   if m.salvo then
     local quality_name = p.ready.quality_name
-    p.ready, p.finished, pad.disabled_by_script = nil, pad.products_finished, false
-    update_overlay(p)
-    p.aim = aim_of(p, item, target) -- the rack turns and raises first (on_tick waits for it)
-    -- (it may reload meanwhile, but takes no new target until this salvo is done: finish_salvo)
+    local count = constants.ready_count(p.ready)
+    local from_rack = m.salvo > 1
+    if not from_rack then
+      p.ready, p.finished, pad.disabled_by_script = nil, pad.products_finished, false
+    elseif type(rockets_per_strike) == "number" then
+      count = math.min(count, math.max(1, math.floor(rockets_per_strike)))
+    end
+    p.aim = aim_of(p, item, target, count)
     p.salvo = true
+    update_overlay(p)
+    storage.remote_dirty = true
     storage.salvos[#storage.salvos + 1] = {pad = pad, surface = pad.surface, force = pad.force, item = item, quality = quality, target = target,
-      alerted = false, left = m.salvo, total = m.salvo, interval = m.salvo_seconds * 60 / m.salvo, next = game.tick, ok = 0,
+      alerted = false, left = count, total = count, from_rack = from_rack, interval = m.salvo_seconds * 60 / m.salvo, next = game.tick, ok = 0,
       aiming = p.aim ~= nil, quality_name = quality_name}
     return "salvo"
   end
@@ -323,6 +332,14 @@ local function salvo_tick(e)
       end
       s.left, s.next = s.left - 1, s.next + s.interval
       local p = storage.pads[s.pad.unit_number]
+      -- Older salvos and the single-shot rail hold their unfired rounds in the salvo itself.
+      if s.from_rack then
+        p.ready.left = constants.ready_count(p.ready) - 1
+        if p.ready.left == 0 then
+          p.ready, p.finished, s.pad.disabled_by_script = nil, s.pad.products_finished, false
+        end
+        storage.remote_dirty = true
+      end
       if p and p.aim then p.aim.left = s.left end
       if s.left == 0 then
         finish_salvo(s)
