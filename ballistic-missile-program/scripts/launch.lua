@@ -40,9 +40,11 @@ local function decide(pad, item, warhead, quality, target, held)
   -- Improved reentry vehicles (missiles only): fewer reentry breakups, and each level tightens CEP like guidance.
   lv.rv = not m.salvo and tech_level(force, "bmp-improved-rv-") or 0
   local g = settings.global
-  local outcome, failed = roll.roll(m, lv, quality, n, math.random, failure_scale())
+  local scale = failure_scale()
+  local outcome, failed = roll.roll(m, lv, quality, n, math.random, scale)
   if outcome == "dud" and warheads[warhead].kind == "kinetic" then outcome, failed = "success", nil end -- no fuze to fail
-  if held and g["bmp-corrosion"].value and math.random() < roll.held_penalty(held) then
+  -- (a propulsion failure: scaled like one, so a multiplier of 0 or propulsion failures off rule it out too)
+  if held and g["bmp-corrosion"].value and math.random() < roll.held_penalty(held) * scale.propulsion then
     outcome, failed = math.random() < 0.3 and "pad-explosion" or "leak", "propulsion"
   end
   if outcome == "pad-explosion" and not g["bmp-pad-explosions"].value then outcome = "fizzle" end

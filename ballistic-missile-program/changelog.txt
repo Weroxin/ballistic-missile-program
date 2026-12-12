@@ -1,4 +1,22 @@
 ---------------------------------------------------------------------------------------------------
+Version: 3.5.2
+Date: 2026-12-12
+  Bugfixes:
+    - Deployed rocket trucks: the outrigger leg on the far side no longer shows on top of the rocket rack (it did in about half the headings).
+    - A deployed truck that finds no clear ground within 64 tiles (loading an older save, or built or moved into a crowded spot) no longer stops the game: it stays where it is and its force is told where.
+    - An interceptor given back after a cancelled shot is dropped beside its battery if the battery was refilled meanwhile, instead of being lost. Turning air defense off in a save gives back the interceptors of shots already booked.
+    - With the failure rate multiplier at 0, or propulsion failures off, oxidizer corrosion no longer makes fueled missiles leak or fail. The corrosion colour on a launcher's bar shows only while corrosion is on.
+    - Air defense sites keep the rounds they were told to leave alone through blueprints, ghosts, robots and pasted settings.
+    - Heavy, siege and Quake rockets shot down now burst small, like barrage rockets, instead of like a missile with five pieces of falling debris.
+    - The blast radius setting now also scales kinetic impacts and duds, and their tooltip. Turning the blast flash off now also removes theirs and a cluster opening's.
+    - The targeting remote's range rings update as soon as missile range research finishes.
+    - The rockets per strike slider no longer shows when no rocket truck holds the chosen round.
+    - The barrage and thermobaric rockets' accuracy tooltip shows their real median miss (10 tiles at full range, not 8). Round tooltips show the range targeting uses, rounded down.
+    - The thermobaric rocket's blast wave and dust now match the size of its blast.
+  Optimizations:
+    - Holding a radar, ground station or test sensor no longer redraws its coverage rings each time the cursor passes over something.
+
+---------------------------------------------------------------------------------------------------
 Version: 3.5.1
 Date: 2026-12-12
   Bugfixes:

@@ -97,7 +97,7 @@ local function explosion(mass, extra, kind, fx_mass, severe)
   }
   if settings.startup["bmp-blast-flash"].value then e[#e + 1] = shake(math.min(8, mass ^ (1 / 3) * 0.6)) end
   e[#e + 1] = {type = "show-explosion-on-chart", scale = b.severe / 32}
-  local look = FXP.effects(fx_mass or mass, kind or "he")
+  local look = FXP.effects(fx_mass or mass, kind or "he", mass)
   for _, x in pairs(look) do e[#e + 1] = x end
   if not small then
     e[#e + 1] = {type = "create-entity", entity_name = "nuclear-smouldering-smoke-source", repeat_count = 3,
@@ -161,9 +161,9 @@ data:extend({
 
 -- An unexploded missile still hits at several times the speed of sound: crater, shockwave, dust, wreck.
 local function kinetic(mass, effect_id)
-  local r = 1.5 + mass / 400
+  local r = (1.5 + mass / 400) * settings.startup["bmp-blast-radius-multiplier"].value -- (as blast.lua's radii)
   local k = math.min(1, (mass / 500) ^ (1 / 3))
-  return {
+  local e = {
     boom(mass * 0.12), -- (first, as in explosion())
     {type = "script", effect_id = effect_id},
     {type = "set-tile", tile_name = "nuclear-ground", radius = r, apply_projection = true,
@@ -177,9 +177,10 @@ local function kinetic(mass, effect_id)
     {type = "create-entity", entity_name = "big-scorchmark-tintable", check_buildability = true},
     dust(r * 2.5, 25, 0.15),
     scatter("bmp-falling-debris", 3, 8),
-    shake(3),
     {type = "show-explosion-on-chart", scale = r / 32},
   }
+  if settings.startup["bmp-blast-flash"].value then e[#e + 1] = shake(3) end
+  return e
 end
 
 -- Rocket impacts use their own id: no sensor telemetry, no wrecks (rockets teach little about missiles).
@@ -206,11 +207,12 @@ local function hit_effects(w, m)
   -- A cluster: control.lua opens the dispenser high over the aim point a little before the round gets there (the
   -- burst where the round is, the bomblets falling out of it in a ripple); this is what happens at the aim point then.
   local spread = 3 + w.count * 0.8
-  return direct({
+  local e = {
     {type = "script", effect_id = id},
-    shake(2),
     {type = "show-explosion-on-chart", scale = spread / 32},
-  })
+  }
+  if settings.startup["bmp-blast-flash"].value then e[#e + 1] = shake(2) end
+  return direct(e)
 end
 
 -- Failures, sized per family. Pad explosion: the propellant going up at once. Breakup: the airframe and

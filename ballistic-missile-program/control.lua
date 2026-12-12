@@ -14,7 +14,7 @@ local pads = require("scripts.pads")
 local launching = require("scripts.launch")
 local impacts = require("scripts.impacts")
 local remote_ui = require("scripts.remote")
-local TRACKED, TRUCK_OF, L_UNDER, MINED = constants.TRACKED, constants.TRUCK_OF, constants.L_UNDER, constants.MINED
+local TRACKED, TRUCK_OF, L_MID, MINED = constants.TRACKED, constants.TRUCK_OF, constants.L_MID, constants.MINED
 local gps, roll, airdefense = constants.gps, constants.roll, constants.airdefense
 local distance = geometry.distance
 local CORE_LIFE, TRAIL_LIFE = trails.CORE_LIFE, trails.TRAIL_LIFE
@@ -98,12 +98,16 @@ local function init_storage()
     end
   end
   for unit, bookings in pairs(pending) do storage.ad_free[unit] = bookings end
-  -- Air defense switched off (startup setting): shots already booked are dropped. MIRV separations, salvo reports and
-  -- planning (which then plans nothing) stay.
+  -- Air defense switched off (startup setting): shots already booked are dropped, their interceptors and energy given
+  -- back (the batteries stay). MIRV separations, salvo reports and planning (which then plans nothing) stay.
   if not AIR_DEFENSE then
     for _, list in pairs(storage.intercepts) do
       for i = #list, 1, -1 do
-        if list[i].launch or list[i].turret then table.remove(list, i) end
+        local ev = list[i].launch or list[i]
+        if ev.turret then
+          AD.refund(ev)
+          table.remove(list, i)
+        end
       end
     end
   end
@@ -134,7 +138,7 @@ local function init_storage()
         if p.rackobj and p.rackobj.valid then p.rackobj.destroy() end
         clear_vis(p)
       end
-      if p.rackobj and p.rackobj.valid then p.rackobj.render_layer = L_UNDER end -- (v2.21: over the body)
+      if p.rackobj and p.rackobj.valid then p.rackobj.render_layer = L_MID end -- (over the body and its outriggers)
       for _, key in ipairs({"body", "deploy_art", "ground_shadow"}) do
         if p[key] and p[key].valid then p[key].destroy() end
         p[key] = nil
@@ -275,6 +279,7 @@ for _, ev in pairs({"on_built_entity", "on_robot_built_entity", "on_space_platfo
     local ent = e.entity
     if ent.type == "entity-ghost" then return remote_ui.refresh_coverage(ent.force) end
     AD.restore_mode(ent, e.tags)
+    AD.restore_targets(ent, e.tags)
     if TRUCK_OF[ent.name] and not storage.pads[ent.unit_number] then rocket_trucks.check_position(ent) end
     if ent.name == "bmp-blast-door" then door_art.built(ent) else register(ent) end
     if ent.valid and (constants.EARLY_WARNING[ent.name] or FILTERS[ent.name]) then remote_ui.refresh_coverage(ent.force) end
@@ -373,6 +378,7 @@ script.on_event(defines.events.on_blueprint_settings_pasted, function(e)
     AD.restore_mode(e.entity, e.tags)
     remote_ui.refresh_ad_layer(e.entity.force)
   end
+  AD.restore_targets(e.entity, e.tags)
 end)
 script.on_event({defines.events.on_undo_applied, defines.events.on_redo_applied}, AD.on_undo)
 script.on_event(defines.events.on_gui_click, rocket_trucks.on_gui_click)
@@ -420,10 +426,10 @@ script.on_nth_tick(60, function()
 end)
 script.on_event(defines.events.on_chunk_generated, function(e) maybe_derelict(e.surface, e.area) end)
 
--- Research changed: levels are worked out afresh (tech_level).
+-- Research changed: levels are worked out afresh (tech_level), and the remote redraws its range rings.
 script.on_event({defines.events.on_research_finished, defines.events.on_research_reversed,
   defines.events.on_technology_effects_reset, defines.events.on_force_reset, defines.events.on_forces_merged},
-  function() storage.tech_levels = {} end)
+  function() storage.tech_levels, storage.remote_dirty = {}, true end)
 
 -- Two forces merging: the one kept takes over the other's launch experience, the derelicts it found and its rounds in
 -- the air (the merged force's index can go to a new force, which must start clean).

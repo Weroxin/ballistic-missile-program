@@ -179,9 +179,11 @@ end
 data:extend(protos)
 
 -- The trigger effects for an explosion of `mass` kg: crater, blast wave, lingering dust and smoke, and the script
--- trigger that makes control.lua draw a random take of the blast. kind: "he" or "thermobaric".
-function M.effects(mass, kind)
-  local cls, b = M.class(mass), blast(kind == "thermobaric" and mass * 3 or mass)
+-- trigger that makes control.lua draw a random take of the blast. kind: "he" or "thermobaric". blast_mass: the charge
+-- its damage is worked out from (a thermobaric warhead's blast_mult times its mass), which sizes the wave and the dust.
+function M.effects(mass, kind, blast_mass)
+  blast_mass = blast_mass or mass
+  local cls, b, wave = M.class(mass), blast(blast_mass), M.class(blast_mass)
   local od = function(r) return {{-r, -r}, {r, r}} end
   -- control.lua draws HE up to 300 kg with the takes simulated small, rocket-sized charges with the low burst, where
   -- those exist (scripts/impacts.lua)
@@ -189,10 +191,10 @@ function M.effects(mass, kind)
     or cls <= 300 and FX.effects["hesmall-1"] and "hesmall")
   blasts(small or kind, cls)
   crater(mass >= 175 and "big" or "small", cls)
-  shock(cls)
+  shock(wave)
   return {
     {type = "create-entity", entity_name = "bmp-crater-" .. (mass >= 175 and "big" or "small") .. "-" .. cls, check_buildability = true},
-    {type = "create-entity", entity_name = "bmp-fx-shock-" .. cls},
+    {type = "create-entity", entity_name = "bmp-fx-shock-" .. wave},
     {type = "script", effect_id = "bmp-fx-" .. kind .. "-" .. cls},
     {type = "create-trivial-smoke", smoke_name = "bmp-dust-haze", offset_deviation = od(b.severe * 0.55), max_radius = b.severe * 0.55,
       speed_from_center = 0.06, speed_from_center_deviation = 0.03, repeat_count = math.floor(2 + b.severe * 0.15)},

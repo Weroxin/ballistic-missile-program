@@ -57,6 +57,20 @@ function AD.restore_mode(t, tags)
   if biter ~= AD.biter_defense(t) then AD.set_mode(t, biter) end
 end
 
+-- A site's own choice of what to engage (storage.ad_targets; a ghost keeps it in its tags), or nil.
+local function targets_of(t)
+  if t.type == "entity-ghost" then return t.tags and t.tags.bmp_ad_targets end
+  local set = storage.ad_targets[t.unit_number]
+  return set and next(set) and set or nil
+end
+
+-- Blueprints, ghosts and pasted settings carry that choice as the bmp_ad_targets tag; a site built from one takes it.
+function AD.restore_targets(t, tags)
+  if airdefense[t.name] and tags and tags.bmp_ad_targets then
+    storage.ad_targets[t.unit_number] = table.deepcopy(tags.bmp_ad_targets)
+  end
+end
+
 function AD.setup_blueprint(e)
   local bp = e.record or e.stack or game.get_player(e.player_index).blueprint_to_setup
   if not (bp and bp.valid) or (bp.object_name == "LuaItemStack" and not bp.valid_for_read)
@@ -64,9 +78,12 @@ function AD.setup_blueprint(e)
   for i, t in pairs(e.mapping.get()) do
     if t.valid then
       local ghost = t.type == "entity-ghost"
-      if AD.is_gun(ghost and t.ghost_name or t.name) then
+      local name = ghost and t.ghost_name or t.name
+      if AD.is_gun(name) then
         bp.set_blueprint_entity_tag(i, "bmp_biter_defense", AD.biter_defense(t))
       end
+      local set = airdefense[name] and targets_of(t)
+      if set then bp.set_blueprint_entity_tag(i, "bmp_ad_targets", set) end
     end
   end
 end
@@ -222,9 +239,11 @@ local function refund(ev)
   local t, paid = ev.turret, ev.paid
   if not (paid and t.valid) then return end
   ev.paid = nil
-  if paid.item then t.insert({name = paid.item, quality = paid.quality, count = 1}) end
+  if paid.item then give(t, paid.item, 1, paid.quality) end -- (spilled if its slots were refilled meanwhile)
   if paid.energy then t.energy = t.energy + paid.energy end
 end
+
+AD.refund = refund
 
 local launch_interceptor
 local function plan_intercepts(f, phase)
@@ -376,7 +395,7 @@ local function resolve(ev)
   for _, rv in pairs(ev.bus or {p}) do
     if rv.valid then kill_flight(rv) end -- a MIRV bus takes all its RVs with it
   end
-  local d = DEBRIS[ev.family] or DEBRIS.srbm
+  local d = DEBRIS[ev.family] or (ev.salvo and DEBRIS.rocket) or DEBRIS.srbm -- (heavy, siege, Quake: rockets too)
   surface.create_entity({name = d[3], position = pos})
   hear(surface.index, pos, ev.salvo and 10 or 60, true) -- the air burst, heard like any other explosion
   for _ = 1, d[2] do
@@ -478,17 +497,15 @@ local function on_pasted(e)
   local from_ghost, to_ghost = from.type == "entity-ghost", to.type == "entity-ghost"
   local name = from_ghost and from.ghost_name or from.name
   if not airdefense[name] or name ~= (to_ghost and to.ghost_name or to.name) then return end
-  if not from_ghost and not to_ghost then
-    local set = storage.ad_targets[from.unit_number]
+  local set = targets_of(from)
+  if not to_ghost then
     storage.ad_targets[to.unit_number] = set and table.deepcopy(set) or nil
-  elseif AD.is_gun(name) then
-    if to_ghost then
-      local tags = to.tags or {}
-      tags.bmp_biter_defense = AD.biter_defense(from)
-      to.tags = tags
-    else
-      AD.restore_mode(to, from.tags)
-    end
+    if from_ghost and AD.is_gun(name) then AD.restore_mode(to, from.tags) end
+  else
+    local tags = to.tags or {}
+    tags.bmp_ad_targets = set and table.deepcopy(set) or nil
+    if AD.is_gun(name) then tags.bmp_biter_defense = AD.biter_defense(from) end
+    to.tags = tags
   end
   if AD.is_gun(name) then return to.force end
 end

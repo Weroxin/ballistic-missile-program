@@ -9,6 +9,7 @@ local rocket_trucks = require("scripts.trucks")
 local SPR, L_UNDER, L_MID, L_TOP = constants.SPR, constants.L_UNDER, constants.L_MID, constants.L_TOP
 local TRUCK_OF, truck_def, loaded = constants.TRUCK_OF, constants.truck_def, constants.loaded
 local missiles, station_near, give, roll = constants.missiles, constants.station_near, constants.give, constants.roll
+local failure_scale = constants.failure_scale
 local gps, warheads, fits, stacks_of = constants.gps, constants.warheads, constants.fits, constants.stacks_of
 local round_of, launchables, slot_warhead = constants.round_of, constants.launchables, constants.slot_warhead
 local IDLE_LEAK = constants.IDLE_LEAK
@@ -357,7 +358,7 @@ local function idle_leak(e)
       if not r.warned then
         r.warned = true
         pad.force.print({"bmp.fuel-warning", prototypes.item[r.item].localised_name, gps(pad.position, pad.surface)})
-      elseif math.random() < IDLE_LEAK then
+      elseif math.random() < IDLE_LEAK * failure_scale().propulsion then -- (scaled like a propulsion failure)
         scrap_leaked(p)
         changed = true
       end

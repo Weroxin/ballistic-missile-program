@@ -16,7 +16,8 @@ end
 -- its smoke (every puff, haze and trail, and the launch clouds).
 local function grow(layers, k)
   for _, l in pairs(layers) do
-    l.scale, l.shift = (l.scale or 1) * k, l.shift and {l.shift[1] * k, l.shift[2] * k}
+    local s = l.shift -- (a vector may be {x, y} or {x = x, y = y})
+    l.scale, l.shift = (l.scale or 1) * k, s and {(s[1] or s.x) * k, (s[2] or s.y) * k}
   end
 end
 local FX_SIZE, SMOKE = settings.startup["bmp-explosion-size"].value, settings.startup["bmp-smoke-size"].value

@@ -4,7 +4,7 @@ local constants = require("scripts.constants")
 local geometry = require("scripts.geometry")
 local early_warning = require("scripts.early_warning")
 local registry = require("scripts.registry")
-local SPR, L_UNDER, truck_def = constants.SPR, constants.L_UNDER, constants.truck_def
+local SPR, L_UNDER, L_MID, truck_def = constants.SPR, constants.L_UNDER, constants.L_MID, constants.truck_def
 local round_range, launchables, missiles = constants.round_range, constants.launchables, constants.missiles
 local TRUCK_OF, stacks_of, trucks, LOADS = constants.TRUCK_OF, constants.stacks_of, constants.trucks, constants.LOADS
 local give, warheads, fits = constants.give, constants.warheads, constants.fits
@@ -91,10 +91,11 @@ local function draw_truck(p)
     -- The rack sits on the truck, so it is drawn over the body in every heading. (In the body's own layer the engine
     -- sorts by position: a rack centred behind the truck's centre, i.e. facing anywhere from east through south to
     -- west, went under the body, its deck box covering the pack as if it stood on the ground behind the truck.)
-    -- One layer up, like the missile trucks' erectors, so something standing right in front of the truck
-    -- can be overdrawn by the rack; exact occlusion needs per-heading rack sprites sorted with the body.
+    -- On the layer above the deployed outriggers too (deploy_art: on that same layer, sorted by position, the far
+    -- leg stood on the pack). Something standing right in front of the truck can be overdrawn by the rack; exact
+    -- occlusion needs per-heading rack sprites sorted with the body.
     p.rackobj = rendering.draw_animation({animation = anim, target = {entity = e, offset = r.off}, surface = e.surface,
-      animation_speed = 0, render_layer = L_UNDER})
+      animation_speed = 0, render_layer = L_MID})
     r.anim, r.frame = anim, nil
   end
   if r.anim ~= anim then p.rackobj.animation, r.anim = anim, anim end
@@ -174,7 +175,9 @@ local function check_position(e, old_position, old_surface)
       end
     end
   end
-  error("No clear space for " .. e.name .. " near " .. serpent.line(centre))
+  -- Nothing clear within 64 tiles (built in all round): it stays where it is, overlapping, rather than stop the game.
+  -- It still works, and stowed it can be driven out.
+  e.force.print({"bmp.truck-no-room", {"entity-name." .. e.name}, constants.gps(centre, surface)})
 end
 
 local function migrate_launcher(p)

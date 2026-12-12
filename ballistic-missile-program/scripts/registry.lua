@@ -103,6 +103,7 @@ local function update_overlay(p)
     o.bar.right_bottom, o.frac = {entity = e, offset = {-o.half + 2 * o.half * frac, o.top - 0.05}}, frac
   end
   local corroding = p.ready and p.ready.fueled and game.tick - p.ready.fueled >= 10 * 3600
+    and settings.global["bmp-corrosion"].value
   local color = corroding and 3 or p.ready and 2 or 1
   if o.color ~= color then o.bar.color, o.color = BAR_COLORS[color], color end
 end

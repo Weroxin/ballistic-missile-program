@@ -349,7 +349,7 @@ local function update_gui(player)
   frame.add({type = "drop-down", name = "bmp_round", items = items, selected_index = index,
     tags = {keys = keys, rounds = rounds}})
   -- The strike size only matters to salvo launchers (rocket trucks): shown when the choice includes one.
-  local salvo = st.chosen and (missiles[st.chosen.item].salvo or 1) > 1
+  local salvo = false -- (a saved choice alone doesn't count: a salvo launcher holding it must be in the pool)
   for _, en in pairs(entries) do salvo = salvo or (missiles[en.item].salvo or 1) > 1 end
   if salvo then
     local row = frame.add({type = "flow", direction = "horizontal"})
@@ -420,12 +420,14 @@ local function on_selected(e)
   refresh_remote_users()
 end
 
--- Pointing at something else: a radar's, station's or sensor's reach (update_gui), unless the remote is in hand (its
--- rings stay as they are).
+-- Pointing at something else: a radar's, station's or sensor's reach (update_gui), unless the remote or a radar,
+-- station or sensor (or its ghost) is in hand: those rings don't depend on what is pointed at.
 local function on_hover(e)
   local player = game.get_player(e.player_index)
-  local stack = player and player.cursor_stack
-  if not player or stack and stack.valid_for_read and stack.name == "bmp-missile-remote" then return end
+  if not player then return end
+  local stack, ghost = player.cursor_stack, player.cursor_ghost
+  local held = stack and stack.valid_for_read and stack.name or ghost and (ghost.name.name or ghost.name)
+  if held == "bmp-missile-remote" or COVERAGE[held] then return end
   update_gui(player)
 end
 

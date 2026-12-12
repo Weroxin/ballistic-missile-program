@@ -195,7 +195,9 @@ local function warhead_fields(w)
   elseif w.kind == "thermobaric" then
     f[#f + 1] = field("blast", blast_value(w.mass * w.blast_mult, "bmp.tt-thermobaric-value"), 20)
   elseif w.kind == "kinetic" then
-    f[#f + 1] = field("impact", {"bmp.tt-impact-value", n(1.5 + w.mass / 400 + 1.5)}, 20)
+    -- (prototypes/entities/projectiles_and_trails.lua kinetic: what it wrecks, its radius scaled like a blast's)
+    local r = (1.5 + w.mass / 400) * settings.startup["bmp-blast-radius-multiplier"].value
+    f[#f + 1] = field("impact", {"bmp.tt-impact-value", n(r + 1.5)}, 20)
   elseif w.kind == "mirv" then
     f[#f + 1] = field("mirv", {"bmp.tt-mirv-value", tostring(w.count), {"item-name." .. w.rv}, n(w.footprint)}, 20)
     f[#f + 1] = field("blast", blast_value(warheads[w.rv].mass, "bmp.tt-blast-each"), 21)
@@ -223,9 +225,11 @@ end
 local function missile_fields(m, range, warhead_line)
   local arc = math.max(m.salvo and 10 or 180, range / m.speed) * settings.startup["bmp-flight-time-multiplier"].value
   local f = {
-    field("range", {"bmp.tt-range-value", n(m.min_range), n(range)}, 10),
+    field("range", {"bmp.tt-range-value", n(m.min_range), tostring(math.floor(range))}, 10), -- (as round_range)
     warhead_line,
-    field("cep", {"bmp.tt-cep-value", n(range * (m.cep or 0.05))}, 30),
+    -- Rockets scatter in an ellipse (roll.lua impact, m.spread along/across): its median miss is about
+    -- 0.562 sigma_long + 0.617 sigma_short.
+    field("cep", {"bmp.tt-cep-value", n(range * (m.spread and 0.562 * m.spread[1] + 0.617 * m.spread[2] or m.cep or 0.05))}, 30),
     field("prep", {m.salvo and "bmp.tt-reload-value" or "bmp.tt-prep-value", n(prep_seconds(m))}, 31),
     field("propellant", {m.liquid and "bmp.tt-liquid" or "bmp.tt-solid"}, 32),
     field("launch-site", launch_site(m), 33),
