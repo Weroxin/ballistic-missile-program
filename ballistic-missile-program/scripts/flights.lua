@@ -191,7 +191,7 @@ function prep_flight(F)
   F.trail, F.long = "bmp-trail-" .. kind, tiers and "bmp-trail-" .. kind .. "-long" or nil
   F.every, F.step = LONG_EVERY[kind], TRAIL_SPACING[kind] or 0.8
   F.fl, F.gs = flame_len(F.item, F.len), glare_scale(F.len)
-  F.rate = F.salvo and 0.5 or math.max(0.006, 0.9 / (F.total - F.climb)) -- short flights must turn faster
+  F.rate = F.salvo and 0.5
   F.burn = F.burn or F.climb + F.boost
   F.np, F.v = F.np or 0, F.v or {}
   if F.shown == nil then F.shown = next(F.objs) ~= nil end -- (an older save's flight is drawn already)
@@ -221,20 +221,81 @@ local function draw_flight(F, burning)
   end
 end
 
+-- The facing, apparent length and projected nose direction. The exhaust uses the same two components as the body.
+local function flight_pose(F, tick, x, y, h, s)
+  local o = F.o
+  if F.salvo then
+    -- A rocket points along its path, turning no faster than its rate.
+    local prev = F.pos
+    if prev and (x ~= prev.x or y ~= prev.y) then
+      local want = (math.atan2(x - prev.x, prev.y - y) / (2 * math.pi)) % 1
+      local turn = (want - (o or want) + 0.5) % 1 - 0.5
+      o = ((o or want) + math.max(-F.rate, math.min(F.rate, turn))) % 1
+    end
+    o = o or F.heading
+    local a = o * 2 * math.pi
+    local ax, ay = math.sin(a), -math.cos(a)
+    local f = F.k and math.sqrt(ax * ax + (F.k * ay) ^ 2) or 1
+    return o, f, ax * f, ay * f
+  end
+
+  local k = F.k or 1
+  if tick - F.start < F.climb then return 0, k, 0, -k end
+  local dx, dy = F.to.x - F.from.x, F.to.y - F.from.y
+  local dh
+  if F.release_height then
+    dh = -F.release_height
+  else
+    -- Ground motion is along one bearing. Differencing progress also works far from the map origin.
+    local last_h, last_s = F.render_h, F.render_s
+    if last_s == nil then last_h, last_s = select(3, locate(F, tick - 1)) end
+    F.render_h, F.render_s = h, s
+    dx, dy, dh = dx * (s - last_s), dy * (s - last_s), h - last_h
+  end
+  local sy = dy - k * dh
+  local projected = math.sqrt(dx * dx + sy * sy)
+  if projected == 0 then return o or 0, 0, 0, 0 end
+  local length = math.max(projected, math.sqrt(dx * dx + dy * dy + dh * dh))
+  return (math.atan2(dx, -sy) / (2 * math.pi)) % 1, projected / length, dx / length, sy / length
+end
+
+-- Within one body width of end-on, blend in a copy of the paintwork compressed to the missile's diameter.
+-- It keeps its facing as the side view and the edge of the plume fade away.
+local function end_view(F, x, y, f)
+  local art, objs = SPR[F.look], F.objs
+  local width = art.width / art.height
+  if f >= width then
+    if objs.end_view then
+      if objs.end_view.valid then objs.end_view.destroy() end
+      objs.end_view, F.v.end_view = nil, nil
+      local white = {1, 1, 1, 1}
+      objs.missile.color = white
+      if objs.flame and objs.flame.valid then objs.flame.color = white end
+    end
+    return
+  end
+  local t = f / width
+  t = t * t * (3 - 2 * t)
+  local side, cap = math.min(1, 2 * t), math.min(1, 2 * (1 - t))
+  if not (objs.end_view and objs.end_view.valid) then
+    objs.end_view = rendering.draw_sprite({sprite = "bmp-" .. F.look, target = {x, y}, surface = F.surface,
+      y_scale = width, render_layer = "smoke"})
+  end
+  objs.end_view.target = {x, y}
+  objs.end_view.color = {cap, cap, cap, cap}
+  local tint = {side, side, side, side}
+  objs.missile.color = tint
+  if objs.flame and objs.flame.valid then objs.flame.color = tint end
+  vis(F, "end_view", true)
+end
+
 -- One tick of a flight. Returns true when it is over.
 local function update_flight(F, tick, vs)
   if not F.valid then return true end
   if not F.surface.valid then kill_flight(F) return true end -- its surface was deleted under it
   local gx, gy, h, s = locate(F, tick)
   local x, y = gx, gy - h
-  -- It points along its path, turning no faster than about 2 degrees a tick.
-  local prev, o = F.pos, F.o
-  if prev and (x ~= prev.x or y ~= prev.y) then
-    local want = (math.atan2(x - prev.x, prev.y - y) / (2 * math.pi)) % 1
-    local turn = (want - (o or want) + 0.5) % 1 - 0.5
-    o = ((o or want) + math.max(-F.rate, math.min(F.rate, turn))) % 1
-  end
-  o = o or (F.salvo and F.heading or 0)
+  local o, f, ax, ay = flight_pose(F, tick, x, y, h, s)
   F.pos, F.o = {x = x, y = y}, o
   if F.open and tick - F.start >= F.open and s < 1 and ground_ready(F.surface, F.to) then
     open_dispenser(F, x, y)
@@ -263,15 +324,14 @@ local function update_flight(F, tick, vs)
     return true
   end
   local objs, burning = F.objs, tick - F.start < F.burn
-  local a, nx, ny = o * 2 * math.pi, 0, 0
-  local f = F.k and math.sqrt(math.sin(a) ^ 2 + (F.k * math.cos(a)) ^ 2) or 1 -- foreshortened while it climbs
+  local nx, ny
   local plume = F.shaft and math.min(F.fl, math.max(0, h - F.half)) or F.fl
   local lit = plume > 0.08
   if burning then
-    nx, ny = x - math.sin(a) * F.len / 2 * f, y + math.cos(a) * F.len / 2 * f
+    nx, ny = x - ax * F.len / 2, y - ay * F.len / 2
     if lit then
       local back = F.salvo and 0 or plume
-      trail(F, nx - math.sin(a) * back, ny + math.cos(a) * back, tick, vs)
+      trail(F, nx - ax * back, ny - ay * back, tick, vs)
     end
   elseif objs.flame then -- burnout
     for _, key in pairs({"flame", "light", "glare"}) do
@@ -291,24 +351,25 @@ local function update_flight(F, tick, vs)
   draw_flight(F, burning)
   F.shown = true
   objs.missile.target = {x, y}
-  if F.ow ~= o then objs.missile.orientation, objs.missile.y_scale, F.ow = o, f, o end
+  if F.ow ~= o or F.fw ~= f then objs.missile.orientation, objs.missile.y_scale, F.ow, F.fw = o, f, o, f end
+  if not F.salvo then end_view(F, x, y, f) end
   vis(F, "missile", true)
   -- The shadow slides east as the round climbs (the sun is in the west) and is lost once it is high up.
   if h < 50 then objs.shadow.target = {sx, sy} end
   vis(F, "shadow", h < 50)
   if s > 0 and not F.so then objs.shadow.orientation, F.so = F.heading, true end
   if burning then
-    local back = F.len / 2 * f + plume / 2
-    objs.flame.target = {x - math.sin(a) * back, y + math.cos(a) * back}
+    objs.flame.target = {nx - ax * plume / 2, ny - ay * plume / 2}
     if F.fo ~= o then objs.flame.orientation, F.fo = o, o end
-    if lit and F.fy ~= plume then
-      objs.flame.y_scale, F.fy = plume_scale(F.item, F.len) * plume / F.fl, plume
+    if lit and F.fy ~= plume * f then -- (the plume foreshortened with the missile)
+      objs.flame.y_scale, F.fy = plume_scale(F.item, F.len) * plume / F.fl * f, plume * f
     end
     vis(F, "flame", lit)
     objs.light.target = {nx, ny}
     vis(F, "light", true)
     if objs.glare then -- (flights from older saves have none)
-      objs.glare.target = {nx - math.sin(a) * F.fl * 0.12, ny + math.cos(a) * F.fl * 0.12}
+      local inset = F.salvo and F.fl * 0.12 / f or plume * 0.12
+      objs.glare.target = {nx - ax * inset, ny - ay * inset}
       -- brighter the darker it is; it flickers every other tick
       if not F.gk or (tick - F.start) % 2 == 0 then
         local seed = F.start * 7 + F.to.x
