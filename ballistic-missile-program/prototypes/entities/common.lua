@@ -1,5 +1,5 @@
 -- Helpers the entity files share: the data tables, sprite layers (art, plain, nudge), sound takes, the station and
--- sensor container, a copy of an assembling machine, and a ruin's own icon.
+-- sensor container, a copy of an assembling machine, a circuit connector, and a ruin's own icon.
 
 local missiles = require("missiles")
 local warheads = require("warheads")
@@ -63,6 +63,16 @@ local function machine(src, name, category)
   return m
 end
 
+-- The game's circuit connector, standing at (x, y) tiles from the centre on the building's art. The art doesn't turn,
+-- so every direction gets the same one: `count` copies (4 for an assembling machine, 1 for a container).
+local function connector(x, y, count)
+  local c = circuit_connector_definitions.create_single(universal_connector_template,
+    {variation = 26, main_offset = {x, y}, shadow_offset = {x + 0.14, y + 0.06}, show_shadow = true})
+  local list = {}
+  for i = 1, count or 4 do list[i] = c end
+  return list
+end
+
 -- A ruin's own rendered icon (tools/sprites.py), if it has one.
 local function own_icon(name)
   return require("prototypes.sprites").icons[name] and
@@ -71,5 +81,5 @@ end
 
 return {
   missiles = missiles, warheads = warheads, S = S, util = util, art = art, plain = plain, nudge = nudge,
-  takes = takes, container = container, machine = machine, own_icon = own_icon,
+  takes = takes, container = container, machine = machine, own_icon = own_icon, connector = connector,
 }

@@ -1,4 +1,19 @@
 ---------------------------------------------------------------------------------------------------
+Version: 3.6.0
+Date: 2026-12-13
+  Circuit Network:
+    - Launch pads, heavy pads and ICBM silos send "Missile ready" (1 while a round stands ready) to the wires you connect to them.
+    - Send "Fire strikes" = N with signal X and signal Y (the target tile) to fire N strikes from the launchers on that network, each from the closest ready one in range, as the targeting remote would. The count resets when the signal drops to 0; an order waits while nothing is ready. The target must be charted or marked by early warning, and "Fire order refused" shows while an order can't be met (out of range, out of arc, uncharted), with one message and alert.
+    - Early-warning radars send "Incoming rounds" (enemy rounds coming down within their range) and "Seconds to impact" while powered: wire them to blast doors, lamps or speakers.
+    - Air-defense turrets and batteries send "Shots booked" and "Air kills (10 s)". A negative signal of a missile or rocket holds fire on its kind while it is there; its tick box in the panel shows it.
+  Graphics:
+    - Every building that takes circuit wires shows its connector on its own art, on its south-east corner, where the wires attach: launch pads, the ICBM silo, the ground station, the test sensor, the workshops, the telemetry lab, the warhead plant, the early-warning radars and the air-defense turrets and batteries.
+    - The seven circuit signals have icons of their own, readable down to the size of a combinator slot.
+  Changes:
+    - Deployed rocket trucks no longer take circuit wires: stowing replaced the launcher and dropped every wire on it. Wires on deployed trucks in a save are removed when it loads.
+    - A launcher's own enable/disable condition still only pauses launch prep: a round that is ready can still be fired.
+
+---------------------------------------------------------------------------------------------------
 Version: 3.5.3
 Date: 2026-12-12
   Graphics:

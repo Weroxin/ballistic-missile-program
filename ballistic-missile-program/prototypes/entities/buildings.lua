@@ -2,6 +2,7 @@
 -- their hidden power draw), the workshops, the telemetry lab and the warhead plant, with their looks and sounds.
 local common = require("prototypes.entities.common")
 local machine, art, takes, container, plain = common.machine, common.art, common.takes, common.container, common.plain
+local connector = common.connector
 local nudge, S, util = common.nudge, common.S, common.util
 
 local radar = data.raw.radar.radar
@@ -33,6 +34,8 @@ local function fluid_in(direction, position)
 end
 pad.fluid_boxes = {fluid_in(defines.direction.north, {-0.5, -1.5}), fluid_in(defines.direction.north, {1.5, -1.5})}
 pad.fluid_boxes_off_when_no_fluid_recipe = true
+-- (circuit connectors: on each site's south-east corner; scripts/circuit.lua says what goes over the wires)
+pad.circuit_connector = connector(1.35, 1.0) -- (on the grating beside the coil)
 
 -- Heavy launch pad for MRBMs: the same machine at 6x6, with a bigger stand and a 3-minute prep.
 local heavy = machine("assembling-machine-1", "bmp-heavy-launch-pad", "bmp-heavy-launch-prep")
@@ -45,6 +48,7 @@ heavy.resistances = table.deepcopy(pad.resistances)
 heavy.collision_box, heavy.selection_box = {{-2.8, -2.8}, {2.8, 2.8}}, {{-3, -3}, {3, 3}} -- 6x6
 heavy.fluid_boxes = {fluid_in(defines.direction.north, {0.5, -2.5}), fluid_in(defines.direction.north, {2.5, -2.5})}
 heavy.fluid_boxes_off_when_no_fluid_recipe = true
+heavy.circuit_connector = connector(2.45, 2.45)
 
 -- ICBM silo: the same machine again at 9x9, no pipes (the ICBM is solid), a 5-minute prep.
 local icbm = machine("assembling-machine-1", "bmp-icbm-silo", "bmp-icbm-prep")
@@ -55,6 +59,7 @@ warhead_slot(icbm)
 icbm.max_health, icbm.corpse, icbm.dying_explosion = 4000, "big-remnants", "massive-explosion"
 icbm.resistances = {{type = "explosion", percent = 50}, {type = "fire", percent = 70}}
 icbm.collision_box, icbm.selection_box = {{-4.3, -4.3}, {4.3, 4.3}}, {{-4.5, -4.5}, {4.5, 4.5}} -- 9x9
+icbm.circuit_connector = connector(3.9, 3.95)
 
 -- Early-warning radar: an over-the-horizon set that hears launches far beyond what it charts. control.lua
 -- raises the launch / incoming alert for any enemy launch or impact within 600 tiles of a powered one.
@@ -70,6 +75,8 @@ local aesa = table.deepcopy(ew)
 aesa.name, aesa.icons = "bmp-early-warning-aesa", data.raw.item["bmp-early-warning-aesa"].icons
 aesa.minable.result = "bmp-early-warning-aesa"
 aesa.energy_usage, aesa.max_health = "5MW", 800
+-- (radars take one connector: on the base's south-east corner, clear of the turning head)
+ew.circuit_connector, aesa.circuit_connector = connector(1.1, 1.0, 1)[1], connector(1.1, 1.0, 1)[1]
 aesa.working_sound.sound = takes("aesa-hum", 2, true)
 
 local function reach(tiles)
@@ -94,10 +101,11 @@ data:extend({
   container("bmp-ground-station", 4, plain("bmp-ground-station"), {
     surface_conditions = ground_only(), radius_visualisation_specification = reach(50),
     collision_box = {{-1.8, -1.3}, {1.8, 1.3}}, selection_box = {{-2, -2.4}, {2, 1.5}},
+    circuit_connector = connector(1.55, 0.7, 1),
   }),
   container("bmp-test-sensor", 3, nudge(plain("bmp-test-sensor"), 0.15), {
     surface_conditions = ground_only(), radius_visualisation_specification = reach(40),
-    selection_box = {{-1.5, -2}, {1.5, 1.5}},
+    selection_box = {{-1.5, -2}, {1.5, 1.5}}, circuit_connector = connector(0.9, 0.6, 1), -- (on its slab)
     max_health = 1000,
     resistances = {{type = "explosion", percent = 95}, {type = "physical", percent = 80}, {type = "fire", percent = 95}},
   }),
@@ -115,6 +123,17 @@ data:extend({
   -- (steam for the melt-pour: the chemical plant's fluid boxes; control.lua sets off what it holds when it's destroyed)
   machine("chemical-plant", "bmp-warhead-plant", "bmp-warhead-plant"),
 })
+-- What a wired launcher, early-warning radar or air-defense site puts on its network: control.lua sets one of these
+-- under it, joined to it by hidden wires (scripts/circuit.lua). Never seen, built, mined or hit.
+local out = table.deepcopy(data.raw["constant-combinator"]["constant-combinator"])
+out.name, out.hidden, out.hidden_in_factoriopedia, out.selectable_in_game = "bmp-circuit-out", true, true, false
+out.flags = {"not-on-map", "not-blueprintable", "not-deconstructable", "not-upgradable", "placeable-off-grid",
+  "no-copy-paste", "not-in-kill-statistics", "not-flammable"}
+out.minable, out.corpse, out.dying_explosion, out.fast_replaceable_group, out.next_upgrade = nil, nil, nil, nil, nil
+out.collision_box, out.selection_box, out.collision_mask = {{0, 0}, {0, 0}}, nil, {layers = {}}
+out.sprites, out.activity_led_sprites, out.draw_circuit_wires, out.create_ghost_on_death = nil, nil, false, false
+data:extend({out})
+
 -- Placeholder look until its own art: the vanilla lab (its animation stands still while idle).
 local lab = machine("assembling-machine-2", "bmp-telemetry-lab", "bmp-telemetry")
 lab.graphics_set = {animation = table.deepcopy(data.raw.lab.lab.on_animation)}
@@ -156,6 +175,9 @@ plant.fluid_boxes = {{
   pipe_picture = table.deepcopy(PIPE), pipe_connections = {{flow_direction = "input", direction = defines.direction.west, position = {-2, -1}}},
 }}
 plant.fluid_boxes_off_when_no_fluid_recipe = true
+-- (their circuit connectors on the south-east corner of the art, like the launch sites')
+lab.circuit_connector, teardown.circuit_connector = connector(1.5, 1.45), connector(1.9, 1.3) -- (teardown: on the deck rail)
+plant.circuit_connector = connector(2.0, 1.95)
 -- Idle or unpowered it would stand on whatever frame it stopped at, every one with the hot casing out of the oven or
 -- the arc lit; it shows a cold frame instead (tools/idleframe.py, after sprites.py).
 if S["bmp-warhead-plant"] then

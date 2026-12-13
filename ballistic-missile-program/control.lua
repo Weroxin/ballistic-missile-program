@@ -1,5 +1,5 @@
 -- Entry point. The runtime lives in scripts/, each module requiring only those before it: constants, geometry,
--- trails, early_warning, flights, air_defense, registry, trucks, pads, launch, impacts, remote. This file sets up
+-- trails, early_warning, flights, air_defense, registry, trucks, pads, launch, impacts, remote, circuit. This file sets up
 -- storage and registers every event handler, remote interface and command, in the order they always were.
 local door_art = require("blast-door-art")
 local constants = require("scripts.constants")
@@ -14,6 +14,7 @@ local pads = require("scripts.pads")
 local launching = require("scripts.launch")
 local impacts = require("scripts.impacts")
 local remote_ui = require("scripts.remote")
+local circuit = require("scripts.circuit")
 local TRACKED, TRUCK_OF, L_MID, MINED = constants.TRACKED, constants.TRUCK_OF, constants.L_MID, constants.MINED
 local gps, roll, airdefense = constants.gps, constants.roll, constants.airdefense
 local distance = geometry.distance
@@ -119,6 +120,8 @@ local function init_storage()
   storage.shops = storage.shops or {}
   storage.ciws = storage.ciws or {}
   storage.layers = storage.layers or {} -- (3.4.1: the range layers' render objects, by player)
+  storage.circuit = storage.circuit or {} -- (3.6.0: scripts/circuit.lua)
+  for _, k in ipairs({"outs", "wired", "fired", "kills"}) do storage.circuit[k] = storage.circuit[k] or {} end
   for _, surface in pairs(game.surfaces) do
     for _, e in pairs(surface.find_entities_filtered({name = TRACKED})) do
       if not storage.pads[e.unit_number] then register(e) end
@@ -139,6 +142,11 @@ local function init_storage()
         clear_vis(p)
       end
       if p.rackobj and p.rackobj.valid then p.rackobj.render_layer = L_MID end -- (over the body and its outriggers)
+      -- Deployed trucks take no circuit wires since 3.6.0 (stowing dropped them anyway): wires left on one go.
+      for _, id in ipairs({defines.wire_connector_id.circuit_red, defines.wire_connector_id.circuit_green}) do
+        local wires = p.entity.get_wire_connector(id, false)
+        if wires then wires.disconnect_all() end
+      end
       for _, key in ipairs({"body", "deploy_art", "ground_shadow"}) do
         if p[key] and p[key].valid then p[key].destroy() end
         p[key] = nil
@@ -197,6 +205,7 @@ script.on_event(defines.events.on_tick, function(e)
   launching.salvo_tick(e)
   run_scheduled(e)
   if pads.pad_tick(e.tick) then remote_ui.refresh_remote_users() end
+  circuit.tick(e.tick)
 end)
 
 -- Opening a launcher held after a propellant leak (pads.scrap_leaked) lets it prep again.
@@ -423,6 +432,7 @@ end)
 script.on_nth_tick(60, function()
   remote_ui.update_all_labels()
   AD.refresh_panels()
+  circuit.update()
 end)
 script.on_event(defines.events.on_chunk_generated, function(e) maybe_derelict(e.surface, e.area) end)
 
@@ -477,6 +487,7 @@ script.on_event(defines.events.on_object_destroyed, function(e)
   if e.type == defines.target_type.entity and e.useful_id then
     storage.trucks[e.useful_id], storage.ad_free[e.useful_id], storage.ad_targets[e.useful_id] = nil, nil, nil
     for _, sites in pairs(storage.ad) do sites[e.useful_id] = nil end -- (a destroyed air-defense site)
+    circuit.forget(e.useful_id)
   end
 end)
 

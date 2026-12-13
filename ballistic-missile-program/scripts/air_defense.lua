@@ -168,8 +168,28 @@ local function family_enabled(turret, family)
   return not (ignore and ignore[family])
 end
 
+-- A wired site (scripts/circuit.lua) holds fire on a family while its network carries a negative signal of any round of
+-- that family. Only negative values count, so a launcher reading its contents onto the same wire changes nothing, and
+-- nothing is kept: take the signal away and the panel's choice is back.
+local RED, GREEN = defines.wire_connector_id.circuit_red, defines.wire_connector_id.circuit_green
+local function held_by_circuit(turret, family)
+  if not (storage.circuit and storage.circuit.outs[turret.unit_number]) then return false end
+  local sum = {}
+  for _, id in ipairs({RED, GREEN}) do
+    local net = turret.get_circuit_network(id)
+    for _, s in pairs(net and net.signals or {}) do
+      local name = s.signal.name
+      if (s.signal.type or "item") == "item" and missiles[name] then sum[name] = (sum[name] or 0) + s.count end
+    end
+  end
+  for name, n in pairs(sum) do
+    if n < 0 and missiles[name].projectile == family then return true end
+  end
+  return false
+end
+
 local function engages(turret, family)
-  return not AD.biter_defense(turret) and family_enabled(turret, family)
+  return not AD.biter_defense(turret) and family_enabled(turret, family) and not held_by_circuit(turret, family)
 end
 
 local function set_target(turret, family, on)
@@ -390,6 +410,12 @@ local function resolve(ev)
     if station then give(station, "bmp-guidance-telemetry", ev.hit and 1 or 2) end
   end
   if not (ev.hit and p.valid) then return end
+  local kills = ev.turret.valid and storage.circuit and storage.circuit.outs[ev.turret.unit_number] and storage.circuit.kills
+  if kills then -- (a wired site's bmp-kills: scripts/circuit.lua)
+    local unit = ev.turret.unit_number
+    kills[unit] = kills[unit] or {}
+    kills[unit][#kills[unit] + 1] = game.tick
+  end
   local surface = p.surface
   if p.volley then p.volley.down = (p.volley.down or 0) + 1 end
   for _, rv in pairs(ev.bus or {p}) do
@@ -439,8 +465,10 @@ function AD.refresh(frame, entity)
   local stack = AD.ammo(entity)
   for family, base in pairs(def.chance) do
     local box = frame["bmp_ad_" .. family]
-    box.visible = not biter
-    box.state = family_enabled(entity, family)
+    local held = held_by_circuit(entity, family)
+    box.visible, box.enabled = not biter, not held
+    box.state = family_enabled(entity, family) and not held
+    box.tooltip = held and {"bmp.ad-held-by-circuit"} or ""
     local chance = AD.chance(entity, def, base, stack and stack.quality.level or 0)
     local caption = {"bmp.ad-target", {"bmp.family-" .. family}, math.floor(chance * 100 + 0.5)}
     if family == "srbm" or family == "mrbm" or family == "icbm" then

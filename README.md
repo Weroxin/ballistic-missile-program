@@ -43,6 +43,8 @@ Requires Factorio 2.1.20 or newer and the Space Age expansion.
 - Early-warning radars, launch and incoming alerts with an air raid siren, and counter-battery strikes on the launchers
   they mark.
 - Air defense: flak, point defense and five interceptor batteries, each with its kill chance per threat.
+- Circuit network: launchers report ready rounds and fire on a wired order (strike count and target X/Y),
+  early-warning radars send incoming rounds and time to impact, air defense reports engagements and kills.
 - Range layers in the shortcut bar: radar coverage, launcher reach, telemetry and air-defense coverage on the map.
 - Blast walls and doors, cook-off of warhead stores, and insensitive munitions research.
 - In-game tips and tricks with live simulations.

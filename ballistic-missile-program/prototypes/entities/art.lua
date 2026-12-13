@@ -130,7 +130,8 @@ if S["bmp-re-workshop"] then
     data:extend({a})
   end
   shop.collision_box, shop.selection_box = {{-2.3, -2.3}, {2.3, 2.3}}, {{-2.5, -2.5}, {2.5, 2.5}}
-  shop.fluid_boxes, shop.fluid_boxes_off_when_no_fluid_recipe, shop.circuit_connector = nil, nil, nil
+  shop.fluid_boxes, shop.fluid_boxes_off_when_no_fluid_recipe = nil, nil
+  shop.circuit_connector = common.connector(1.6, 1.2) -- (on the hangar floor, beside the warhead stand)
 end
 -- Derelicts at their real size: the bunker's doorway is taller than the player. Boxes (tiles from the origin) follow
 -- the models: the bunker's earth berm runs 4.4 tiles back and 4.8 to each side; its headwall stands 2.4 in front.

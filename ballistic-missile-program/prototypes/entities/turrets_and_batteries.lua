@@ -2,7 +2,7 @@
 -- canister covers they blow off.
 local common = require("prototypes.entities.common")
 local buildings = require("prototypes.entities.buildings")
-local util, takes, S = common.util, common.takes, common.S
+local util, takes, S, connector = common.util, common.takes, common.S, common.connector
 local ground_only = buildings.ground_only
 
 -- Tints every sprite in a prototype, leaving shadows, glows and runtime-tint masks alone.
@@ -28,6 +28,9 @@ local function turret(src, name, ammo_category)
     sound = util.merge({takes("battery-traverse", 2, true), {aggregation = {max_count = 2, remove = true, count_already_playing = true}}}),
     stopped_sound = table.deepcopy(data.raw["ammo-turret"]["rocket-turret"].rotating_sound.stopped_sound),
     minimal_change_per_tick = 0.001, minimal_sound_duration_for_stopped_sound = 10}
+  -- the circuit connector on the foot of its south-east leg (the base doesn't turn: the same one every direction)
+  local big = src == "rocket-turret"
+  t.circuit_connector = connector(big and 1.1 or 0.6, big and 1.0 or 0.65, #t.circuit_connector)
   return t
 end
 

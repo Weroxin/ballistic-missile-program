@@ -88,6 +88,8 @@ for name, t in pairs(require("trucks")) do
   table.insert(launcher.flags, "building-direction-16-way")
   launcher.max_health, launcher.dying_explosion = t.health, "car-explosion"
   launcher.resistances = table.deepcopy(truck.resistances)
+  -- No circuit wires: stowing swaps the launcher for the truck, and every wire on it went with it.
+  launcher.circuit_wire_max_distance, launcher.circuit_connector = 0, nil
 
   data:extend({{type = "recipe-category", name = t.launcher}, truck, launcher})
 end
