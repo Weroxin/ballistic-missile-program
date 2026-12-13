@@ -48,7 +48,7 @@ local function decide(pad, item, warhead, quality, target, held)
     outcome, failed = math.random() < 0.3 and "pad-explosion" or "leak", "propulsion"
   end
   if outcome == "pad-explosion" and not g["bmp-pad-explosions"].value then outcome = "fizzle" end
-  local plan = {item = item, warhead = warhead, outcome = outcome, failed = failed, target = target}
+  local plan = {item = item, warhead = warhead, outcome = outcome, failed = failed}
   plan.on_pad = outcome == "leak" or outcome == "fizzle" or outcome == "pad-explosion"
   if not plan.on_pad then
     plan.impact, plan.kind = roll.impact(pad.position, target, outcome,
@@ -113,8 +113,8 @@ local function execute(pad, plan, from, alert, vi)
   return impact, f
 end
 
-local function fly(pad, item, warhead, quality, target, alert, held)
-  local plan = decide(pad, item, warhead, quality, target, held)
+local function fly(pad, item, warhead, quality, target, alert)
+  local plan = decide(pad, item, warhead, quality, target)
   local from = pad.position
   if not plan.on_pad then
     -- A rocket leaves the tube mouths as the rack stands: a flash and smoke at the muzzle, the truck jolts,
@@ -139,8 +139,8 @@ local function fly(pad, item, warhead, quality, target, alert, held)
         pivot.y - dy * back + math.random() - 0.5}})
     end
   end
-  local where, flight = execute(pad, plan, from, alert)
-  return plan.outcome, plan.failed, where, flight
+  local _, flight = execute(pad, plan, from, alert)
+  return plan.outcome, flight
 end
 
 -- Telemetry to a ground station in range, and the launch report.
@@ -326,7 +326,7 @@ local function salvo_tick(e)
     elseif s.aiming then
       if on_target(storage.pads[s.pad.unit_number] or {}) then s.aiming, s.next = nil, e.tick + 30 end
     elseif e.tick >= s.next then
-      local outcome, _, _, flight = fly(s.pad, s.item, launchables[s.item].warhead, s.quality, s.target, not s.alerted)
+      local outcome, flight = fly(s.pad, s.item, launchables[s.item].warhead, s.quality, s.target, not s.alerted)
       if outcome == "success" then s.ok = s.ok + 1 end
       if flight then
         s.alerted, flight.volley = true, s

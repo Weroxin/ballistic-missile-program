@@ -1,4 +1,10 @@
 ---------------------------------------------------------------------------------------------------
+Version: 3.6.1
+Date: 2026-12-13
+  Optimizations:
+    - Circuit fire orders: an order waiting for a ready launcher no longer goes through every launcher on the map each tick, launchers sharing a network read its order once a tick, and a large order updates their signals once instead of after every strike.
+
+---------------------------------------------------------------------------------------------------
 Version: 3.6.0
 Date: 2026-12-13
   Circuit Network:

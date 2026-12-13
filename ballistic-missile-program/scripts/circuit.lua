@@ -167,14 +167,20 @@ end
 -- Every tick: strikes ordered by bmp-fire. The launchers on the network(s) carrying it are one group, like the
 -- remote's linked launchers: each strike goes from the closest ready one in range of signal-X, signal-Y (strike).
 -- bmp-fire = how many strikes; they are counted until it drops to 0. Nothing ready yet: the order waits.
--- (Every wired launcher is read each tick, so a one-tick pulse counts. With hundreds wired, read each network once.)
+-- (Every wired launcher is looked at each tick, so a one-tick pulse counts; each network's order is read once.)
 local function fire(tick)
   local c = storage.circuit
   if not next(c.wired) then
     if next(c.fired) then c.fired = {} end
     return
   end
-  local groups, order = {}, {}
+  local groups, order, orders = {}, {}, {}
+  local function order_on(net) -- (this tick's bmp-fire on a network, read once however many launchers share it)
+    if not net then return 0 end
+    local n = orders[net.network_id]
+    if not n then n = net.get_signal(FIRE) orders[net.network_id] = n end
+    return n
+  end
   for unit in pairs(c.wired) do
     local o, p = c.outs[unit], storage.pads[unit]
     local e = p and p.entity
@@ -182,7 +188,7 @@ local function fire(tick)
       c.wired[unit] = nil
     else
       local nets = {e.get_circuit_network(RED), e.get_circuit_network(GREEN)}
-      local fr, fg = nets[1] and nets[1].get_signal(FIRE) or 0, nets[2] and nets[2].get_signal(FIRE) or 0
+      local fr, fg = order_on(nets[1]), order_on(nets[2])
       if fr + fg > 0 then
         local key = (fr ~= 0 and nets[1].network_id or 0) .. ":" .. (fg ~= 0 and nets[2].network_id or 0)
         local g = groups[key]
@@ -207,7 +213,9 @@ local function fire(tick)
         break
       end
       done, struck = done + 1, true
-      for _, unit in ipairs(g.units) do write(c.outs[unit], tick) end -- (bmp-ready drops at once)
+    end
+    if done > (was.n or 0) then -- (bmp-ready drops at once: each launcher of the group written once, not per strike)
+      for _, unit in ipairs(g.units) do write(c.outs[unit], tick) end
     end
     -- One message and alert per refusal, not one a tick.
     local told = err and table.concat({key, g.x, g.y, err[1]}, "|") or nil

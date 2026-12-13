@@ -22,13 +22,18 @@ local function player_state(index)
   return storage.players[index]
 end
 
+-- The force's launchers on a surface: only the linked ones when there are links (looked up by unit, not by going
+-- through every launcher: a circuit fire order waiting for a ready launcher asks every tick).
 local function pads_for(surface, force, linked)
   local pads = {}
-  for k, p in pairs(storage.pads) do
-    local e = p.entity -- Dead launchers are pruned by pad_tick.
-    if e.valid and e.surface == surface and e.force == force and (not next(linked or {}) or linked[k]) then
-      pads[#pads + 1] = p
-    end
+  local function take(p)
+    local e = p and p.entity -- Dead launchers are pruned by pad_tick.
+    if e and e.valid and e.surface == surface and e.force == force then pads[#pads + 1] = p end
+  end
+  if next(linked or {}) then
+    for k in pairs(linked) do take(storage.pads[k]) end
+  else
+    for _, p in pairs(storage.pads) do take(p) end
   end
   return pads
 end
@@ -57,7 +62,10 @@ local function find_pad(surface, force, target, opts)
       if d >= min and d <= max then
         local off = off_arc(p, target)
         if off then arc = off
-        elseif not best or d < best.d then best = {pad = p, d = d} end
+        -- (equally close: the lowest unit number, whatever order the launchers were visited in)
+        elseif not best or d < best.d or d == best.d and p.entity.unit_number < best.unit then
+          best = {pad = p, d = d, unit = p.entity.unit_number}
+        end
       elseif not nearest or d < nearest.d then
         nearest = {d = d, min = min, max = max}
       end

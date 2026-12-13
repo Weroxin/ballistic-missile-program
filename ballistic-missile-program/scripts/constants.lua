@@ -64,8 +64,8 @@ end
 
 local airdefense = require("airdefense")
 local AIR_DEFENSE = settings.startup["bmp-air-defense"].value
-local AD_NAMES, AD_REACH = {}, 0
-for name, d in pairs(airdefense) do AD_NAMES[#AD_NAMES + 1], AD_REACH = name, math.max(AD_REACH, d.radius) end
+local AD_NAMES = {}
+for name in pairs(airdefense) do AD_NAMES[#AD_NAMES + 1] = name end
 -- Early-warning radars: how far each notices a launch or impact (detects).
 local EARLY_WARNING = {["bmp-early-warning-radar"] = 600, ["bmp-early-warning-aesa"] = 1500}
 for name in pairs(EARLY_WARNING) do TRACKED[#TRACKED + 1] = name end
