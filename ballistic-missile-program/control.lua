@@ -162,6 +162,7 @@ local function init_storage()
     if m.reg then storage.mark_regs[m.reg] = true end
   end
   storage.labels = {}
+  for _, st in pairs(storage.players) do st.ui = nil end -- (the remote's panel and rings: built afresh)
   if not storage.derelicts then
     storage.derelicts = {}
     for _, surface in pairs(game.surfaces) do

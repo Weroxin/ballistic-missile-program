@@ -1,4 +1,12 @@
 ---------------------------------------------------------------------------------------------------
+Version: 3.7.1
+Date: 2026-12-14
+  Bugfixes:
+    - The targeting remote's panel no longer closes an open round list or cuts off a dragged rockets-per-strike slider while launchers fire: it is kept while you hold the remote and only what changed is updated, and the range rings are redrawn only when what they show changes.
+  Changes:
+    - The targeting remote's round list counts the rockets of a rocket truck in the middle of a salvo again once the salvo is over, as its ready count already did: the list shows what can fire now.
+
+---------------------------------------------------------------------------------------------------
 Version: 3.7.0
 Date: 2026-12-14
   Features:

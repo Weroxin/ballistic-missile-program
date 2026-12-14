@@ -234,73 +234,12 @@ local function refresh_coverage(force)
   end
 end
 
-local function update_gui(player)
-  if player.gui.left.bmp_remote then player.gui.left.bmp_remote.destroy() end
-  storage.labels[player.index] = nil
+-- Range rings for every launcher that would fire the choice, in the world and on the map (update_gui). Launchers with
+-- the same reach are merged (only the outer edge of their combined coverage), each reach gets its own colour so
+-- short-range rockets stay visible next to MRBMs, and only a single chosen launcher gets the tinted fill. Ready
+-- launchers are bright, those in prep faint. One small label per launcher shows its round and status (update_labels).
+local function draw_rings(player, st, entries)
   clear_renders(player.index)
-  local stack, ghost = player.cursor_stack, player.cursor_ghost
-  local held = stack and stack.valid_for_read and stack.name or ghost and (ghost.name.name or ghost.name)
-  if COVERAGE[held] then return draw_coverage(player, nil, COVERAGE[held]) end
-  local sel = player.selected
-  if not held and sel and sel.force == player.force and reach_of(sel) then return draw_coverage(player, sel) end
-  if not (stack and stack.valid_for_read and stack.name == "bmp-missile-remote") then return end
-
-  local st = player_state(player.index)
-  local linked = 0
-  for k, pad in pairs(st.pads) do
-    if pad.valid then linked = linked + 1 else st.pads[k] = nil end
-  end
-  local pads = pads_for(player.surface, player.force, st.pads)
-
-  -- One list: the rounds your launchers actually hold or are preparing (missile + its warhead), with counts. The
-  -- choice sticks until changed, even when none are ready right now (it shows 0 ready).
-  local rounds, preparing = {}, 0
-  local function tally(key, item, warhead)
-    rounds[key] = rounds[key] or {item = item, warhead = warhead, ready = 0, prep = 0, left = 0}
-    return rounds[key]
-  end
-  local entries = {}
-  for _, p in pairs(pads) do
-    local item, warhead = loaded(p)
-    if not p.ready then preparing = preparing + 1 end
-    if item then
-      local key = round_key(item, warhead)
-      local r = tally(key, item, warhead)
-      if p.ready then
-        r.left = r.left + constants.ready_count(p.ready)
-        if not p.salvo then r.ready = r.ready + 1 end
-      else
-        r.prep = r.prep + 1
-      end
-      if matches(st, item, warhead) then
-        local min, max = round_range(item, warhead, player.force)
-        local def = truck_def(p.entity.name)
-        local arc = def and def.rack and def.rack.arc < 180 and def.rack.arc or nil
-        entries[#entries + 1] = {p = p, pos = p.entity.position, min = min, max = max, item = item, warhead = warhead,
-          a = p.ready and not p.salvo and 1 or 0.35, arc = arc}
-      end
-    end
-  end
-  if st.round and st.chosen then tally(st.round, st.chosen.item, st.chosen.warhead) end
-  local keys = {}
-  for k in pairs(rounds) do keys[#keys + 1] = k end
-  table.sort(keys)
-  local items, index = {{"bmp.gui-any-round"}}, 1
-  for _, k in pairs(keys) do
-    local r = rounds[k]
-    local min, max = round_range(r.item, r.warhead, player.force)
-    items[#items + 1] = {"", round_icons(r.item, r.warhead), " ", prototypes.item[r.item].localised_name,
-      r.warhead and not missiles[r.item].builtin and {"", ", ", prototypes.item[r.warhead].localised_name} or "",
-      "  [color=0.7,0.7,0.7]", {"bmp.gui-count", r.ready, r.prep},
-      (missiles[r.item].salvo or 1) > 1 and {"bmp.gui-rockets-left", r.left} or "",
-      ", ", {"bmp.tt-range-value", min, max}, "[/color]"}
-    if k == st.round then index = #items end
-  end
-
-  -- Range rings for every launcher that would fire the choice, in the world and on the map. Launchers with the same
-  -- reach are merged (only the outer edge of their combined coverage), each reach gets its own colour so short-range
-  -- rockets stay visible next to MRBMs, and only a single chosen launcher gets the tinted fill. Ready launchers are
-  -- bright, those in prep faint. One small label per launcher shows its round and status, refreshed every second.
   local PALETTE = {{1, 0.3, 0.1}, {0.2, 0.8, 1}, {1, 0.85, 0.2}, {0.9, 0.35, 1}, {0.4, 1, 0.4}, {1, 1, 1}}
   local groups, hues = {}, {}
   for _, en in pairs(entries) do -- (a truck's cone is its own group: it covers no ring)
@@ -351,24 +290,142 @@ local function update_gui(player)
     end
   end
   storage.renders[player.index], storage.labels[player.index] = renders, labels
+end
+
+-- The remote's panel, rings and labels, kept up to date for as long as it is held. The panel is built when the
+-- remote is taken up; after that only what changed is written to it (a round's line in the list, a count), so an
+-- open round list or a slider being dragged is never reset, and the slider's value is only ever the player's own. The
+-- rings and labels are drawn again only when what they show changes (launchers, their reach, ready or not, the
+-- choice). st.ui: what was last shown. Anything else in hand: a radar's, station's or sensor's reach, or nothing.
+local function update_gui(player)
+  local st = player_state(player.index)
+  local stack, ghost = player.cursor_stack, player.cursor_ghost
+  if not (stack and stack.valid_for_read and stack.name == "bmp-missile-remote") then
+    if player.gui.left.bmp_remote then player.gui.left.bmp_remote.destroy() end
+    storage.labels[player.index], st.ui = nil, nil
+    clear_renders(player.index)
+    local held = stack and stack.valid_for_read and stack.name or ghost and (ghost.name.name or ghost.name)
+    if COVERAGE[held] then return draw_coverage(player, nil, COVERAGE[held]) end
+    local sel = player.selected
+    if not held and sel and sel.force == player.force and reach_of(sel) then return draw_coverage(player, sel) end
+    return
+  end
+
+  local linked = 0
+  for k, pad in pairs(st.pads) do
+    if pad.valid then linked = linked + 1 else st.pads[k] = nil end
+  end
+  local pads = pads_for(player.surface, player.force, st.pads)
+
+  -- One list: the rounds your launchers actually hold or are preparing (missile + its warhead), with counts. The
+  -- choice sticks until changed, even when none are ready right now (it shows 0 ready).
+  local rounds, preparing = {}, 0
+  local function tally(key, item, warhead)
+    rounds[key] = rounds[key] or {item = item, warhead = warhead, ready = 0, prep = 0, left = 0}
+    return rounds[key]
+  end
+  local entries = {}
+  for _, p in pairs(pads) do
+    local item, warhead = loaded(p)
+    if not p.ready then preparing = preparing + 1 end
+    if item then
+      local key = round_key(item, warhead)
+      local r = tally(key, item, warhead)
+      if p.ready then -- (a launcher mid-salvo can't take a strike: it counts again once its salvo is over)
+        if not p.salvo then r.ready, r.left = r.ready + 1, r.left + constants.ready_count(p.ready) end
+      else
+        r.prep = r.prep + 1
+      end
+      if matches(st, item, warhead) then
+        local min, max = round_range(item, warhead, player.force)
+        local def = truck_def(p.entity.name)
+        local arc = def and def.rack and def.rack.arc < 180 and def.rack.arc or nil
+        entries[#entries + 1] = {p = p, pos = p.entity.position, min = min, max = max, item = item, warhead = warhead,
+          a = p.ready and not p.salvo and 1 or 0.35, arc = arc}
+      end
+    end
+  end
+  if st.round and st.chosen then tally(st.round, st.chosen.item, st.chosen.warhead) end
+  local keys = {}
+  for k in pairs(rounds) do keys[#keys + 1] = k end
+  table.sort(keys)
+  local items, index = {{"bmp.gui-any-round"}}, 1
+  for _, k in pairs(keys) do
+    local r = rounds[k]
+    local min, max = round_range(r.item, r.warhead, player.force)
+    items[#items + 1] = {"", round_icons(r.item, r.warhead), " ", prototypes.item[r.item].localised_name,
+      r.warhead and not missiles[r.item].builtin and {"", ", ", prototypes.item[r.warhead].localised_name} or "",
+      "  [color=0.7,0.7,0.7]", {"bmp.gui-count", r.ready, r.prep},
+      (missiles[r.item].salvo or 1) > 1 and {"bmp.gui-rockets-left", r.left} or "",
+      ", ", {"bmp.tt-range-value", min, max}, "[/color]"}
+    if k == st.round then index = #items end
+  end
+
+  -- The rings: drawn again only when what they show changed (or what was drawn is gone).
+  local sig = {}
+  for i, en in ipairs(entries) do
+    sig[i] = table.concat({en.p.entity.unit_number, en.pos.x, en.pos.y, en.min, en.max, en.a, en.arc or "",
+      en.p.heading or ""}, ":")
+  end
+  table.sort(sig)
+  sig = player.surface_index .. "|" .. (st.round or "") .. "|" .. table.concat(sig, ";")
+  local frame, ui = player.gui.left.bmp_remote, st.ui
+  if frame and not ui then frame.destroy() frame = nil end -- (one from before the update: built afresh)
+  ui = ui or {}
+  local drawn = storage.renders[player.index]
+  if ui.rings ~= sig or not drawn or (drawn[1] and not drawn[1].valid) then
+    draw_rings(player, st, entries)
+    ui.rings = sig
+  end
   update_labels(player.index)
 
-  local frame = player.gui.left.add({type = "frame", name = "bmp_remote", direction = "vertical", caption = {"bmp.gui-title"}})
-  frame.add({type = "drop-down", name = "bmp_round", items = items, selected_index = index,
-    tags = {keys = keys, rounds = rounds}})
+  -- The panel: built once, then written only where it changed.
+  if not frame then
+    frame = player.gui.left.add({type = "frame", name = "bmp_remote", direction = "vertical", caption = {"bmp.gui-title"}})
+    frame.add({type = "drop-down", name = "bmp_round"})
+    frame.add({type = "label", name = "bmp_linked"})
+    frame.add({type = "label", name = "bmp_preparing"})
+    frame.add({type = "label", caption = {"bmp.gui-hint"}})
+  end
+  local list = frame.bmp_round
+  local texts = {"any"} -- (what each line of the list says, as a key)
+  for i, k in ipairs(keys) do
+    local r = rounds[k]
+    texts[i + 1] = table.concat({k, r.ready, r.prep, r.left, round_range(r.item, r.warhead, player.force)}, ":")
+  end
+  local rows = table.concat(keys, "|")
+  if ui.rows ~= rows then -- other rounds: the list is set anew (its lines before the choice: one at a time, in order)
+    list.items = items
+    list.selected_index = index
+    list.tags = {keys = keys, rounds = rounds}
+    ui.rows, ui.texts = rows, texts
+  else
+    for i, t in ipairs(texts) do
+      if ui.texts[i] ~= t then list.set_item(i, items[i]) ui.texts[i] = t end
+    end
+    if list.selected_index ~= index then list.selected_index = index end
+  end
   -- The strike size only matters to salvo launchers (rocket trucks): shown when the choice includes one.
   local salvo = false -- (a saved choice alone doesn't count: a salvo launcher holding it must be in the pool)
   for _, en in pairs(entries) do salvo = salvo or (missiles[en.item].salvo or 1) > 1 end
-  if salvo then
-    local row = frame.add({type = "flow", direction = "horizontal"})
+  local row = frame.bmp_strike_row
+  if salvo and not row then
+    row = frame.add({type = "flow", name = "bmp_strike_row", direction = "horizontal", index = 2})
     row.add({type = "label", caption = {"bmp.gui-rockets-per-strike"}})
     row.add({type = "slider", name = "bmp_strike_size", minimum_value = 1, maximum_value = MAX_SALVO,
       value = st.rockets_per_strike or MAX_SALVO, value_step = 1, discrete_values = true})
     row.add({type = "label", name = "bmp_strike_value", caption = st.rockets_per_strike or {"bmp.gui-all"}})
+  elseif row and not salvo then
+    row.destroy()
   end
-  frame.add({type = "label", caption = linked > 0 and {"bmp.gui-linked", linked} or {"bmp.gui-any-pad"}})
-  if preparing > 0 then frame.add({type = "label", caption = {"bmp.gui-preparing", preparing}}) end
-  frame.add({type = "label", caption = {"bmp.gui-hint"}})
+  if ui.linked ~= linked then
+    frame.bmp_linked.caption, ui.linked = linked > 0 and {"bmp.gui-linked", linked} or {"bmp.gui-any-pad"}, linked
+  end
+  if ui.preparing ~= preparing then
+    local label = frame.bmp_preparing
+    label.caption, label.visible, ui.preparing = {"bmp.gui-preparing", preparing}, preparing > 0, preparing
+  end
+  st.ui = ui
 end
 
 -- Rebuilds the remote's list and rings for everyone holding it: at once, then at most once a second (a burst of
@@ -570,6 +627,7 @@ end
 -- A player leaving takes their rings and labels along.
 local function on_left(e)
   storage.labels[e.player_index] = nil
+  if storage.players[e.player_index] then storage.players[e.player_index].ui = nil end
   clear_renders(e.player_index)
   for _, objs in pairs(storage.layers[e.player_index] or {}) do clear_layer(objs) end
   storage.layers[e.player_index] = nil
