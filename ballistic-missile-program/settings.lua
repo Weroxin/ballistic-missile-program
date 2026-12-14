@@ -23,6 +23,9 @@ data:extend({
   bool("bmp-blast-flash", "startup", true, "e-d"),
   -- Map: read as things happen, so they can change mid-game.
   bool("bmp-launch-alerts", "runtime-global", true, "a"),
+  {type = "string-setting", name = "bmp-fix-accuracy", setting_type = "runtime-global", default_value = "triangulated",
+    allowed_values = {"triangulated", "exact"}, order = "a-a"},
+  bool("bmp-circuit-fixes", "runtime-global", true, "a-b"),
   double("bmp-bunker-frequency", "runtime-global", 1, 0, 5, "b"),
   double("bmp-silo-frequency", "runtime-global", 2, 0, 5, "c"),
   double("bmp-failure-multiplier", "runtime-global", 1, 0, 3, "d-a"),

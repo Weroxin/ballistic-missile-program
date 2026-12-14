@@ -69,6 +69,9 @@ for name in pairs(airdefense) do AD_NAMES[#AD_NAMES + 1] = name end
 -- Early-warning radars: how far each notices a launch or impact (detects).
 local EARLY_WARNING = {["bmp-early-warning-radar"] = 600, ["bmp-early-warning-aesa"] = 1500}
 for name in pairs(EARLY_WARNING) do TRACKED[#TRACKED + 1] = name end
+-- Launch-site fixes (early_warning.fix): one radar hearing a launch at the edge of its own range puts the launcher
+-- somewhere within FIX_EDGE tiles of its mark; a fix of FIX_SNAP tiles or better is a lock, marked exactly.
+local FIX_EDGE, FIX_SNAP = 60, 3
 for _, name in pairs(AD_NAMES) do TRACKED[#TRACKED + 1] = name end
 local INTERCEPTOR_SPEED = 1.5 -- tiles per tick
 local INTERCEPTOR_STEP = 0.75 -- each interceptor guidance level cuts the miss chance by 25%
@@ -232,6 +235,7 @@ return {
   LAUNCHERS = LAUNCHERS,
   WUBE = WUBE, trucks = trucks, TRUCK_OF = TRUCK_OF, LOADS = LOADS, MINED = MINED, truck_def = truck_def,
   round_of = round_of, airdefense = airdefense, AIR_DEFENSE = AIR_DEFENSE, EARLY_WARNING = EARLY_WARNING,
+  FIX_EDGE = FIX_EDGE, FIX_SNAP = FIX_SNAP,
   INTERCEPTOR_SPEED = INTERCEPTOR_SPEED, INTERCEPTOR_STEP = INTERCEPTOR_STEP,
   MANEUVER = MANEUVER, MAX_RING = MAX_RING, IDLE_LEAK = IDLE_LEAK, tech_level = tech_level, soft = soft, failure_scale = failure_scale,
   INTERCEPTOR_EXTRA = INTERCEPTOR_EXTRA, REFINE = REFINE, levels = levels, bump = bump, give = give, gps = gps,

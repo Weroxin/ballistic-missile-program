@@ -1,4 +1,20 @@
 ---------------------------------------------------------------------------------------------------
+Version: 3.7.0
+Date: 2026-12-14
+  Features:
+    - Radar triangulation: an enemy launch, or a heavy missile launcher standing up, that your early-warning radars hear is no longer marked exactly. The mark goes somewhere inside a red circle that always holds the launcher. One radar alone gives a wide circle (60 tiles in radius at the edge of its range, smaller nearer in; a phased array at 1250 tiles fixes as well as a lattice set at 500). Radars hearing it from directions spread around it shrink the circle, and three well spread lock it exactly. Radars standing together hear it along one line and count as one. A launch in live radar coverage is still marked exactly.
+    - Each enemy launcher keeps one mark: a new launch from it replaces the mark with a fresh one, never looser than the last while the launcher hasn't moved. The chat message and the alert point at the mark, not at the launcher.
+    - The targeting remote and circuit fire orders may fire anywhere inside the circle of a marked launcher.
+    - An ICBM launch that no radar of yours hears is still seen, but only roughly: the widest circle.
+    - New map settings: launch site fix accuracy (triangulated or exact) and whether early-warning radars send launch site fixes on the circuit network.
+    - Tips and tricks: a new Radar triangulation tip shows it in a looping scene: an enemy launch, your radars' bearing lines in their own colours, the circle shrinking as they spread, and the lock. The early warning and targeting remote tips, the targeting remote's description and its uncharted-target message, the early-warning radars' and their research's descriptions and the ICBM silo's mention the circles.
+  Circuit Network:
+    - Wired early-warning radars send their newest launch site fix: signal X and signal Y (the marked spot), "Launch site fix" = 1 while it lasts and "Fix error" = how many tiles the launcher may be off (absent when exact). "Launch site fix" drops to 0 for a moment on each new fix, so a decider turning it into "Fire strikes" fires once per fix: counter-battery fire with one combinator.
+    - Radars sharing a wire send one fix between them, the newest, so their X and Y never add up.
+  Graphics:
+    - Icons for the two new signals.
+
+---------------------------------------------------------------------------------------------------
 Version: 3.6.1
 Date: 2026-12-13
   Optimizations:

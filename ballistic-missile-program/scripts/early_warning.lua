@@ -3,50 +3,143 @@
 local constants = require("scripts.constants")
 local geometry = require("scripts.geometry")
 local missiles, gps, TRUCK_OF = constants.missiles, constants.gps, constants.TRUCK_OF
-local chunk_of, distance = geometry.chunk_of, geometry.distance
+local FIX_EDGE, FIX_SNAP = constants.FIX_EDGE, constants.FIX_SNAP
+local chunk_of, distance, spread, fix_factor = geometry.chunk_of, geometry.distance, geometry.spread, geometry.fix_factor
 
 -- Any other non-friendly force with radar coverage of the launch site or the impact point is warned.
 -- A force notices a launch or impact at pos with radar coverage there, or a powered early-warning radar in range:
 -- 600 tiles for the lattice set, 1500 for the phased array.
 -- (The radars are kept as they are built, storage.ew: within range = its box comes within range of pos.)
-local function detects(force, surface, pos)
-  if force.is_chunk_visible(surface, chunk_of(pos)) then return true end
-  local si = surface.index
+local function ears(force, surface, pos, first)
+  local si, heard = surface.index, {}
   for unit, r in pairs(storage.ew) do
     if not r.entity.valid then
       storage.ew[unit] = nil
     elseif r.si == si then
       local dx, dy = math.max(r.x1 - pos.x, 0, pos.x - r.x2), math.max(r.y1 - pos.y, 0, pos.y - r.y2)
-      if dx * dx + dy * dy <= r.range * r.range and r.entity.force == force and r.entity.energy > 0 then return true end
+      if dx * dx + dy * dy <= r.range * r.range and r.entity.force == force and r.entity.energy > 0 then
+        heard[#heard + 1] = r
+        if first then break end
+      end
     end
   end
-  return false
+  return heard
 end
 
--- site: the mark is on a launcher (seen firing or standing up), which the targeting remote may fire at for as long
--- as the mark lasts, charted or not (site_near: counter-battery fire over the horizon).
-local function mark_site(force, surface, pos, icon, label, ttl, site)
-  local tag = force.add_chart_tag(surface, {position = pos, icon = icon, text = label})
+local function detects(force, surface, pos)
+  return force.is_chunk_visible(surface, chunk_of(pos)) or ears(force, surface, pos, true)[1] ~= nil
+end
+
+-- How well a force's early warning fixes a launcher at pos: {r = tiles it may be off (0: exact), ears = the radars
+-- that heard it}, or nil if nothing heard it. Seen live (radar coverage, a player there): exact. Otherwise the best
+-- radar's distance as a share of its own range sets the size (FIX_EDGE at the edge of its range, so a lattice set
+-- 500 tiles out fixes as well as a phased array 1250 out), and how widely the radars' lines of bearing fan out shrinks
+-- it (geometry.spread): radars bunched together see it along one line and count as one, two at a right angle quarter
+-- it, a third well round it locks it. An ICBM's plume is seen from everywhere (always): unheard, it gets the coarsest fix.
+local function fix(force, surface, pos, always)
+  local heard, seen = ears(force, surface, pos), force.is_chunk_visible(surface, chunk_of(pos))
+  if not (heard[1] or always or seen) then return nil end
+  if seen or settings.global["bmp-fix-accuracy"].value == "exact" then return {r = 0, ears = heard} end
+  local best, lines = 1, {}
+  for i, e in ipairs(heard) do
+    local c = e.entity.position
+    best = math.min(best, distance(c, pos) / e.range)
+    lines[i] = math.atan2(c.y - pos.y, c.x - pos.x)
+  end
+  local r = FIX_EDGE * best * fix_factor(spread(lines))
+  return {r = r > FIX_SNAP and r or 0, ears = heard}
+end
+
+-- Marks a spot on a force's map for ttl ticks. site: the mark is on a launcher (seen firing or standing up), which the
+-- targeting remote may fire at for as long as the mark lasts, charted or not (site_near: counter-battery fire over the
+-- horizon). With a fix f, the mark goes anywhere within f.r of pos, with a circle of radius f.r round it that always
+-- holds the launcher, and the radars that heard it keep it for the circuit network (circuit.lua). src: one mark per
+-- launcher a force has fixed: a new fix replaces it, as tight as the better of the two while the launcher is still
+-- inside the old circle (one that drove off or was moved starts afresh). Returns where the mark went; with a fix, the
+-- mark is a whole tile, so the X and Y a radar sends are the mark itself.
+local CIRCLE = {0.9, 0.2, 0.15, 0.7}
+local function drop_mark(t)
+  if t.tag and t.tag.valid then t.tag.destroy() end
+  for _, o in pairs(t.objs or {}) do if o.valid then o.destroy() end end
+end
+local function mark_site(force, surface, pos, icon, label, ttl, site, src, f)
+  local r, dropped = f and f.r or 0, false
+  if src then
+    for i = #storage.tags, 1, -1 do
+      local t = storage.tags[i]
+      local s = t.site
+      if t.src == src and s and s.force == force.index and game.tick < t.expires then
+        if s.si == surface.index and (pos.x - s.x) ^ 2 + (pos.y - s.y) ^ 2 <= ((s.r or 0) + 1) ^ 2 then
+          r = math.min(r, s.r or 0)
+        end
+        drop_mark(t)
+        table.remove(storage.tags, i)
+        dropped = true
+      end
+    end
+    if dropped then -- (a radar that heard the old fix and missed this one stops sending it)
+      for _, e in pairs(storage.ew) do
+        if e.fix and e.fix.src == src and e.fix.force == force.index then e.fix = nil end
+      end
+    end
+  end
+  local at = {x = pos.x, y = pos.y, r = r}
+  if r > 0 then -- (rounding to a whole tile moves it at most 0.71: it stays within r)
+    local a, d = math.random() * 2 * math.pi, (r - 0.71) * math.sqrt(math.random())
+    at.x, at.y = math.floor(pos.x + math.cos(a) * d + 0.5), math.floor(pos.y + math.sin(a) * d + 0.5)
+  end
+  local objs = {}
+  at.objs = objs -- (tell adds its alert markers: they go with the mark)
+  local tag = force.add_chart_tag(surface, {position = at, icon = icon,
+    text = r > 0 and label .. " \194\177" .. math.ceil(r) or label})
   if not tag then -- early warning can see the launch without charting the terrain
-    rendering.draw_sprite({sprite = "item/" .. icon.name, surface = surface, target = pos,
+    objs[1] = rendering.draw_sprite({sprite = "item/" .. icon.name, surface = surface, target = at,
       forces = {force}, render_mode = "chart", sprite_width = 8, sprite_height = 8, time_to_live = ttl})
   end
-  if tag or site then
-    storage.tags[#storage.tags + 1] = {tag = tag, expires = game.tick + ttl,
-      site = site and {force = force.index, si = surface.index, x = pos.x, y = pos.y} or nil}
+  if r > 0 then
+    for _, m in pairs({{"chart", 32}, {"game", 4}}) do
+      objs[#objs + 1] = rendering.draw_circle({color = CIRCLE, radius = r, width = m[2], target = at, surface = surface,
+        forces = {force}, render_mode = m[1], time_to_live = ttl})
+    end
   end
+  if tag or site then
+    storage.tags[#storage.tags + 1] = {tag = tag, expires = game.tick + ttl, src = src, objs = objs[1] and objs or nil,
+      site = site and {force = force.index, si = surface.index, x = at.x, y = at.y, r = r} or nil}
+  end
+  for _, e in ipairs(f and f.ears or {}) do
+    e.fix = {x = at.x, y = at.y, r = r, at = game.tick, expires = game.tick + ttl, src = src, force = force.index}
+  end
+  return at
 end
 
--- Is pos within SITE_REACH tiles of a launcher this force's early warning has marked, its mark still up?
+-- Is pos within reach of a launcher this force's early warning has marked, its mark still up? Reach: SITE_REACH
+-- tiles, or the whole of a fix's circle.
 local SITE_REACH = 40
 local function site_near(force, surface, pos)
   for _, t in pairs(storage.tags) do
     local s = t.site
     if s and s.force == force.index and s.si == surface.index and game.tick < t.expires
-      and (s.x - pos.x) ^ 2 + (s.y - pos.y) ^ 2 <= SITE_REACH ^ 2 then return true end
+      and (s.x - pos.x) ^ 2 + (s.y - pos.y) ^ 2 <= math.max(SITE_REACH, s.r or 0) ^ 2 then return true end
   end
   return false
 end
+
+-- A launch or erected launcher an enemy has fixed: told in chat and as an alert, both at the mark. A fuzzy mark's
+-- alert points at a marker on the mark, not at the launcher (clicking an alert shows its target on the map).
+local function tell(force, surface, entity, at, icon, key, ttl)
+  local msg = at.r > 0 and {key .. "-near", gps(at, surface), math.ceil(at.r)} or {key, gps(at, surface)}
+  force.print(msg)
+  for _, player in pairs(force.connected_players) do
+    local target = entity
+    if at.r > 0 then
+      target = surface.create_entity({name = "highlight-box", position = at, render_player_index = player.index,
+        bounding_box = {{at.x - 0.5, at.y - 0.5}, {at.x + 0.5, at.y + 0.5}}, time_to_live = ttl})
+      if target then at.objs[#at.objs + 1] = target end
+    end
+    if target then player.add_custom_alert(target, icon, msg, true) end
+  end
+end
+
 local function warn(force, pad, impact, projectile, seconds, item)
   if not settings.global["bmp-launch-alerts"].value then return end
   local surface, icon = pad.surface, {type = "item", name = item}
@@ -54,13 +147,12 @@ local function warn(force, pad, impact, projectile, seconds, item)
   local always = missiles[item].projectile == "icbm"
   for _, other in pairs(game.forces) do
     if other ~= force and #other.players > 0 and not other.get_friend(force) and not other.get_cease_fire(force) then
-      local sees_launch = always or detects(other, surface, pad.position)
+      local f = fix(other, surface, pad.position, always)
       local sees_impact = projectile and projectile.valid and (always or detects(other, surface, impact))
-      if sees_launch then
-        local msg = {"bmp.alert-launch", gps(pad.position, surface)}
-        other.print(msg)
-        mark_site(other, surface, pad.position, icon, "Launch site", 3 * 60 * 60, true)
-        for _, player in pairs(other.connected_players) do player.add_custom_alert(pad, icon, msg, true) end
+      if f then
+        local ttl = 3 * 60 * 60
+        local at = mark_site(other, surface, pad.position, icon, "Launch site", ttl, true, pad.unit_number, f)
+        tell(other, surface, pad, at, icon, "bmp.alert-launch", ttl)
       end
       if sees_impact then
         local msg = {"bmp.alert-incoming", math.ceil(seconds), gps(impact, surface)}
@@ -92,12 +184,13 @@ local function warn_erected(launcher)
   if not settings.global["bmp-launch-alerts"].value then return end
   local surface, icon = launcher.surface, {type = "item", name = TRUCK_OF[launcher.name]}
   for _, other in pairs(game.forces) do
-    if other ~= launcher.force and #other.players > 0 and not other.get_friend(launcher.force)
-      and not other.get_cease_fire(launcher.force) and detects(other, surface, launcher.position) then
-      local msg = {"bmp.alert-erected", gps(launcher.position, surface)}
-      other.print(msg)
-      mark_site(other, surface, launcher.position, icon, "Heavy missile launcher", 5 * 60 * 60, true)
-      for _, player in pairs(other.connected_players) do player.add_custom_alert(launcher, icon, msg, true) end
+    local f = other ~= launcher.force and #other.players > 0 and not other.get_friend(launcher.force)
+      and not other.get_cease_fire(launcher.force) and fix(other, surface, launcher.position)
+    if f then
+      local ttl = 5 * 60 * 60
+      local at = mark_site(other, surface, launcher.position, icon, "Heavy missile launcher", ttl, true,
+        launcher.unit_number, f)
+      tell(other, surface, launcher, at, icon, "bmp.alert-erected", ttl)
     end
   end
 end
@@ -107,7 +200,7 @@ local function expire_tags(e)
   for i = #storage.tags, 1, -1 do
     local t = storage.tags[i]
     if e.tick >= t.expires then
-      if t.tag and t.tag.valid then t.tag.destroy() end
+      drop_mark(t)
       table.remove(storage.tags, i)
     end
   end
@@ -210,7 +303,7 @@ local function on_sector_scanned(e)
 end
 
 return {
-  detects = detects, mark_site = mark_site, site_near = site_near, warn = warn, warn_erected = warn_erected,
+  detects = detects, fix = fix, mark_site = mark_site, site_near = site_near, warn = warn, warn_erected = warn_erected,
   expire_tags = expire_tags, DERELICTS = DERELICTS,
   maybe_derelict = maybe_derelict, clear_marks = clear_marks, on_sector_scanned = on_sector_scanned,
 }

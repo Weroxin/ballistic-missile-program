@@ -179,7 +179,8 @@ end
 
 -- Circuit signals (scripts/circuit.lua). Icons: tools/signal_icons.py (64 px with their mipmaps, like vanilla's).
 data:extend({{type = "item-subgroup", name = "bmp-signals", group = "signals", order = "zz"}})
-for i, name in ipairs({"bmp-ready", "bmp-fire", "bmp-fire-error", "bmp-incoming", "bmp-eta", "bmp-engaging", "bmp-kills"}) do
+for i, name in ipairs({"bmp-ready", "bmp-fire", "bmp-fire-error", "bmp-incoming", "bmp-eta", "bmp-engaging", "bmp-kills",
+  "bmp-fix", "bmp-fix-radius"}) do
   data:extend({{type = "virtual-signal", name = name, icon = "__ballistic-missile-program__/graphics/signal/" .. name .. ".png",
     subgroup = "bmp-signals", order = string.format("%02d", i)}})
 end

@@ -3,7 +3,8 @@
 -- (bmp-circuit-out) under it, joined to it by script wires on the colours the player wired; it carries the host's state.
 -- What a network asks for is read off the host itself, and only while the signal is there: nothing a circuit sets is
 -- kept. storage.circuit: outs (by host unit: {comb, host, kind, key, err}), wired (launchers with an output), fired
--- (strikes already sent per network carrying bmp-fire), kills (air-defense kill ticks, by site).
+-- (strikes already sent per network carrying bmp-fire), kills (air-defense kill ticks, by site), seen (by network:
+-- the fix it was last sent, by its tick).
 local constants = require("scripts.constants")
 local remote_ui = require("scripts.remote")
 local EARLY_WARNING, gps, TRUCK_OF = constants.EARLY_WARNING, constants.gps, constants.TRUCK_OF
@@ -23,9 +24,9 @@ local function drop(unit)
 end
 
 -- What the host says, as the combinator's filters: launchers bmp-ready (and bmp-fire-error while their network's
--- order can't be met), early-warning radars bmp-incoming and bmp-eta while powered, air defense bmp-engaging and
--- bmp-kills.
-local function state_of(o, tick)
+-- order can't be met), early-warning radars bmp-incoming and bmp-eta while powered, plus the launch-site fix they
+-- speak for (voice, see speakers), air defense bmp-engaging and bmp-kills.
+local function state_of(o, tick, voice)
   local e, unit, list = o.host, o.host.unit_number, {}
   local function put(name, value)
     if value ~= 0 then list[#list + 1] = {value = {type = "virtual", name = name, quality = "normal"}, min = value} end
@@ -52,6 +53,13 @@ local function state_of(o, tick)
       end
       put("bmp-incoming", n)
       put("bmp-eta", first and math.max(1, math.ceil((first - tick) / 60)) or 0) -- (at least 1 while one is in the air)
+      local v = voice and voice[unit]
+      if v then -- (bmp-fix is 0 for one pass on a fix new to the network: the gap lets a fire order held on it count again)
+        put("signal-X", math.floor(v.fix.x))
+        put("signal-Y", math.floor(v.fix.y))
+        put("bmp-fix", v.fresh and 0 or 1)
+        put("bmp-fix-radius", math.ceil(v.fix.r))
+      end
     end
   else
     local booked, engaging = storage.ad_free[unit], 0
@@ -70,9 +78,9 @@ local function state_of(o, tick)
 end
 
 -- Writes the host's whole state (only when it changed), so a pass that brings one value up to date keeps the others.
-local function write(o, tick)
+local function write(o, tick, voice)
   if not o.comb.valid then return end
-  local list = state_of(o, tick)
+  local list = state_of(o, tick, voice)
   local key = {}
   for i, f in ipairs(list) do key[i] = f.value.name .. "=" .. f.min end
   key = table.concat(key, ",")
@@ -236,13 +244,58 @@ local function fire(tick)
   if struck then remote_ui.refresh_remote_users() end
 end
 
+-- Which wired radars put their launch-site fix on the wire: radars sharing a network would add their X and Y up, so
+-- each network hears one. Of the powered radars on it holding a live fix: the newest fix, ties to the lowest unit
+-- number (a radar with nothing to say never silences one that has). A radar speaks only where it wins on every
+-- network it is on, so a radar wired to two networks (red and green) can lose one of them to a newer fix on the
+-- other. A fix stays its force's: a radar handed to another force says nothing of it. Returns, by unit, the fix each
+-- speaker sends and whether it is new to its networks (one already sent there, by another radar too, is not).
+local function speakers(t)
+  local c = storage.circuit
+  if not settings.global["bmp-circuit-fixes"].value then c.seen = nil return nil end
+  local best, held = {}, {}
+  for unit, o in pairs(c.outs) do
+    local r = o.kind == "ew" and o.host.valid and o.host.energy > 0 and storage.ew[unit]
+    local f = r and r.fix
+    if f and t < f.expires and f.force == o.host.force.index then
+      held[unit] = f
+      for _, id in ipairs({RED, GREEN}) do
+        local net = o.host.get_circuit_network(id)
+        local b = net and best[net.network_id]
+        if net and not (b and (b.at > f.at or b.at == f.at and b.unit < unit)) then
+          best[net.network_id] = {at = f.at, unit = unit}
+        end
+      end
+    end
+  end
+  local voice, seen, was = {}, {}, c.seen or {}
+  for unit, f in pairs(held) do
+    local host, wins, fresh, nets = c.outs[unit].host, true, false, {}
+    for _, id in ipairs({RED, GREEN}) do
+      local net = host.get_circuit_network(id)
+      if net then
+        nets[#nets + 1] = net.network_id
+        if best[net.network_id].unit ~= unit then wins = false end
+        if was[net.network_id] ~= f.at then fresh = true end
+      end
+    end
+    if wins then
+      voice[unit] = {fix = f, fresh = fresh}
+      for _, id in ipairs(nets) do seen[id] = f.at end
+    end
+  end
+  c.seen = seen
+  return voice
+end
+
 -- Every tick: fire orders; every 10 ticks every output brought up to date (an engagement or a barrage rocket's
 -- flight can be over within the second).
 local function tick(t)
   fire(t)
   if t % 10 == 0 then
+    local voice = speakers(t)
     for _, o in pairs(storage.circuit.outs) do
-      if o.host.valid then write(o, t) end
+      if o.host.valid then write(o, t, voice) end
     end
   end
 end

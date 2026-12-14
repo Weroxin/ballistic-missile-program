@@ -263,6 +263,7 @@ data:extend({
   tip("bmp-rocket-trucks", "f", ROCKETS and "bmp-rocket-artillery" or "bmp-missile-truck"),
   tip("bmp-long-range", "g", "bmp-mrbm-program"),
   tip("bmp-early-warning", "h", "bmp-early-warning"),
+  tip("bmp-triangulation", "h1", "bmp-early-warning"),
   tip("bmp-air-defense", "i", "bmp-flak-turret"),
   tip("bmp-blast-walls", "j", "bmp-blast-walls"),
   {type = "tips-and-tricks-item", name = "bmp-targeting", category = "bmp", order = "a2", indent = 1,

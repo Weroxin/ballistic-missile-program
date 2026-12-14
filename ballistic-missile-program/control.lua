@@ -253,9 +253,19 @@ remote.add_interface("bmp", {
     if p and p.ready and p.ready.fueled and p.entity.valid then pads.scrap_leaked(p) return true end
   end,
   release = function(unit_number) release(storage.pads[unit_number]) end,
-  mark_site = function(force, surface, pos)
+  mark_site = function(force, surface, pos, src) -- src: marked as a launcher (that unit) its early warning fixed
     local f, s = game.forces[force], game.get_surface(surface)
-    if f and s then early_warning.mark_site(f, s, pos, {type = "item", name = "bmp-imported-srbm"}, "Launch site", 3 * 60 * 60, true) end
+    local got = f and s and src and early_warning.fix(f, s, pos)
+    if f and s and (got or not src) then
+      local at = early_warning.mark_site(f, s, pos, {type = "item", name = "bmp-imported-srbm"}, "Launch site", 3 * 60 * 60,
+        true, src, got or nil)
+      return {x = at.x, y = at.y, r = at.r}
+    end
+  end,
+  fix = function(force, surface, pos) -- for tests: how well a force's early warning would fix a launcher at pos
+    local f, s = game.forces[force], game.get_surface(surface)
+    local got = f and s and early_warning.fix(f, s, pos)
+    return got and {r = got.r, ears = #got.ears} or nil
   end,
   can_target = function(force, surface, pos)
     local f, s = game.forces[force], game.get_surface(surface)
@@ -470,6 +480,9 @@ script.on_event(defines.events.on_forces_merging, function(e)
   -- early-warning marks on enemy launchers, and signal-scanner marks, kept by force index
   for _, t in pairs(storage.tags) do
     if t.site and t.site.force == old.index then t.site.force = new.index end
+  end
+  for _, r in pairs(storage.ew) do -- (the fixes early-warning radars send: circuit.lua)
+    if r.fix and r.fix.force == old.index then r.fix.force = new.index end
   end
   for _, m in pairs(storage.marks) do
     if m.force == old.index then m.force = new.index end

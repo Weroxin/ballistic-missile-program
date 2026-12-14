@@ -8,6 +8,23 @@ local function bearing(from, to) return (math.atan2(to.x - from.x, from.y - to.y
 local function chunk_of(pos)
   return {math.floor(pos.x / 32), math.floor(pos.y / 32)}
 end
+-- How widely lines of bearing (radians) fan out, 0..pi: pi less the widest gap between neighbours, taken mod pi (a
+-- line seen from either end is the same line). Two lines reach pi/2 at most; only a third gets past it.
+local function spread(angles)
+  if #angles < 2 then return 0 end
+  local a = {}
+  for i, t in ipairs(angles) do a[i] = t % math.pi end
+  table.sort(a)
+  local gap = a[1] + math.pi - a[#a]
+  for i = 2, #a do gap = math.max(gap, a[i] - a[i - 1]) end
+  return math.pi - gap
+end
+-- How much a launch-site fix shrinks with that spread: 1 for one line, a quarter for two at a right angle, down to
+-- 0.05 once a third line takes the spread past 120 degrees (early_warning.fix; the triangulation tip draws it too).
+local function fix_factor(s)
+  if s <= math.pi / 2 then return 1 - 0.75 * math.sin(s) end
+  return math.max(0.05, 0.25 - 0.2 * (s - math.pi / 2) / (math.pi / 6))
+end
 local function ease(x) x = math.max(0, math.min(1, x)) return x * x * (3 - 2 * x) end
 
 -- Where a flight is at a tick: the point on the ground under it, its height, and how far along it is (0..1).
@@ -77,6 +94,7 @@ local function darkness(surface, tick)
 end
 
 return {
-  distance = distance, bearing = bearing, chunk_of = chunk_of, ease = ease, locate = locate, jitter = jitter,
+  distance = distance, bearing = bearing, spread = spread, fix_factor = fix_factor, chunk_of = chunk_of, ease = ease,
+  locate = locate, jitter = jitter,
   VIEW_MARGIN = VIEW_MARGIN, PUFF_R = PUFF_R, views = views, seen = seen, darkness = darkness,
 }

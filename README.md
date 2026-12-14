@@ -40,11 +40,12 @@ Requires Factorio 2.1.20 or newer and the Space Age expansion.
 - Warheads you fill in a warhead plant: high explosive from 250 kg to 5 t, incendiary and fragmentation clusters,
   kinetic penetrators, and a MIRV bus.
 - Reliability you research from flight telemetry. Failures teach you more than successes.
-- Early-warning radars, launch and incoming alerts with an air raid siren, and counter-battery strikes on the launchers
-  they mark.
+- Early-warning radars, launch and incoming alerts with an air raid siren, launch sites triangulated from your radars'
+  spread (a circle that shrinks to an exact lock), and counter-battery strikes on the launchers they mark.
 - Air defense: flak, point defense and five interceptor batteries, each with its kill chance per threat.
 - Circuit network: launchers report ready rounds and fire on a wired order (strike count and target X/Y),
-  early-warning radars send incoming rounds and time to impact, air defense reports engagements and kills.
+  early-warning radars send incoming rounds, time to impact and the launch sites they fix (X/Y and error), air defense
+  reports engagements and kills.
 - Range layers in the shortcut bar: radar coverage, launcher reach, telemetry and air-defense coverage on the map.
 - Blast walls and doors, cook-off of warhead stores, and insensitive munitions research.
 - In-game tips and tricks with live simulations.
